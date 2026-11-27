@@ -354,3 +354,26 @@ pub struct UpdateStory {
     pub title: String,
     pub pages: Vec<StoryPage>,
 }
+
+// ---------- weekly report ----------
+
+/// One tracked activity over the last 7 days (oldest day first).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WeeklyMetric {
+    pub kind: EventKind,
+    pub total: u32,
+    pub per_day: [u32; 7],
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WeeklyReport {
+    /// First and last day of the window, "dd/mm".
+    pub from: String,
+    pub to: String,
+    /// Weekday initials for each of the 7 days, "T2" … "CN".
+    pub day_labels: [String; 7],
+    /// Emotion practice, stories, routine, calm corner, in that order.
+    pub metrics: Vec<WeeklyMetric>,
+    /// Too little activity to say anything about the week.
+    pub enough_data: bool,
+}

@@ -2,7 +2,7 @@
 use serde::de::DeserializeOwned;
 use shared::{
     AacCard, Activity, ApiErrorBody, AuthResp, EventKind, EventReq, LoginReq, NewStory, Period, PinReq, PinStatus, Profile, RegisterReq, Stars,
-    Story, StorySummary, UpdateStory,
+    Story, StorySummary, UpdateStory, WeeklyReport,
 };
 use std::sync::LazyLock;
 use std::time::Duration;
@@ -113,6 +113,10 @@ pub async fn approve_story(token: &str, id: i64) -> Result<Story, ApiError> {
 
 pub async fn delete_story(token: &str, id: i64) -> Result<(), ApiError> {
     send(CLIENT.delete(format!("{BASE}/api/stories/{id}")).bearer_auth(token)).await
+}
+
+pub async fn weekly_report(token: &str, tz_min: i64) -> Result<WeeklyReport, ApiError> {
+    send(CLIENT.get(format!("{BASE}/api/report/weekly?tz={tz_min}")).bearer_auth(token)).await
 }
 
 pub async fn post_event(token: &str, kind: EventKind, detail: &str) -> Result<Stars, ApiError> {

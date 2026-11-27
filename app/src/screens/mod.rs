@@ -12,7 +12,7 @@ pub use home::Home;
 pub use login::Login;
 pub use routine::Routine;
 pub use stories::{StoryRead, Stories};
-pub use parent::{ActivityEdit, ActivityNew, ActivitySteps, Draft, ParentGate, ParentSchedule, ParentStories, StoryEdit};
+pub use parent::{ActivityEdit, ActivityNew, ActivitySteps, Draft, ParentGate, ParentReport, ParentSchedule, ParentStories, StoryEdit};
 
 use crate::components::{Icon, ICON_BACK};
 use dioxus::prelude::*;
@@ -36,5 +36,3 @@ fn Placeholder(title: String, children: Element) -> Element {
     }
 }
 
-#[component]
-pub fn ParentReport() -> Element { rsx! { Placeholder { title: "Báo cáo tuần" } } }

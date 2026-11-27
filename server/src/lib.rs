@@ -22,6 +22,7 @@ pub fn app(db: SqlitePool) -> Router {
         .route("/api/stories", get(stories::list).post(stories::create))
         .route("/api/stories/{id}", get(stories::get).put(stories::update).delete(stories::delete))
         .route("/api/stories/{id}/approve", post(stories::approve))
+        .route("/api/report/weekly", get(report::weekly))
         .route("/api/events", post(events::post))
         .route("/api/stars", get(events::stars))
         .with_state(db)
@@ -30,6 +31,7 @@ pub fn app(db: SqlitePool) -> Router {
 mod aac;
 mod events;
 mod pin;
+mod report;
 mod routine;
 mod stories;
 
