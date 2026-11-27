@@ -5,8 +5,9 @@ use dioxus::prelude::*;
 #[component]
 pub fn Home() -> Element {
     let nav = navigator();
-    // shortcut: fixed child profile until login lands in Step 4
-    let (child_name, child_age) = ("Bé Nam", 5);
+    // RequireAuth only renders this screen when logged in.
+    let Some(session) = crate::auth::session(crate::auth::use_auth()) else { return rsx! {} };
+    let (child_name, child_age) = (session.profile.child_name, session.profile.child_age);
     let initial = child_name.split_whitespace().last().and_then(|w| w.chars().next()).unwrap_or('?');
 
     rsx! {

@@ -173,6 +173,89 @@ p { font-size: var(--p); color: var(--text-2); }
 }
 .section-title { margin-top: 8px; }
 
+/* Login / register */
+.screen-body.auth { gap: 24px; padding: 20px 24px 32px; }
+.auth-brand { display: flex; justify-content: center; align-items: center; gap: 10px; }
+.auth-brand img { width: 44px; }
+.auth-brand span { font-size: 26px; font-weight: 700; letter-spacing: .2em; color: var(--primary); }
+.auth-welcome h1 { margin-bottom: 10px; }
+.auth-welcome p { font-size: 14px; line-height: 1.6; }
+.auth-form { display: flex; flex-direction: column; gap: 16px; }
+.auth p.center { font-size: 12px; text-align: center; margin-top: -14px; }
+
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field-label { font-size: 14px; font-weight: 600; color: var(--text); }
+.field-input {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 4px 0 14px;
+  border: 1px solid var(--stone);
+  border-radius: 14px;
+  background: var(--ivory-light);
+  color: var(--latte);
+}
+.field-input:focus-within { border-color: var(--primary); }
+.field-input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* 16px keeps iOS from zooming on focus */
+  -webkit-user-select: text;
+  user-select: text;
+}
+.field-input input::placeholder { color: var(--latte); }
+.field-action {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+}
+
+.link {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.link.forgot { align-self: flex-end; margin: -8px 0; }
+.link.center { align-self: center; }
+
+.btn-primary.block, .btn-outline.block { width: 100%; min-height: 56px; justify-content: center; }
+.btn-primary:disabled, .btn-outline:disabled { opacity: .6; }
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  border: 1.5px solid var(--primary);
+  border-radius: 999px;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--h2);
+  font-weight: 600;
+}
+.form-error {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--rose-light);
+  color: var(--primary);
+  font-size: 14px;
+}
+.divider { display: flex; align-items: center; gap: 14px; color: var(--text-2); font-size: 14px; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--stone); }
+
 .back-header {
   display: flex;
   align-items: center;

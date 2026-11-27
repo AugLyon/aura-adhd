@@ -11,6 +11,10 @@ pub const ICON_HAPPY: Asset = asset!("/assets/ionicons/happy-outline.svg");
 pub const ICON_SHIELD: Asset = asset!("/assets/ionicons/shield-outline.svg");
 pub const ICON_SETTINGS: Asset = asset!("/assets/ionicons/settings-outline.svg");
 pub const ICON_BACK: Asset = asset!("/assets/ionicons/chevron-back-outline.svg");
+pub const ICON_MAIL: Asset = asset!("/assets/feather/mail.svg");
+pub const ICON_LOCK: Asset = asset!("/assets/feather/lock.svg");
+pub const ICON_EYE: Asset = asset!("/assets/feather/eye.svg");
+pub const ICON_EYE_OFF: Asset = asset!("/assets/feather/eye-off.svg");
 
 /// Monochrome icon that takes the surrounding text color.
 #[component]

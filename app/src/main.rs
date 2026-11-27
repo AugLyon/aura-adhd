@@ -1,7 +1,10 @@
 use dioxus::prelude::*;
 
+mod api;
+mod auth;
 mod components;
 mod screens;
+use auth::Auth;
 use screens::*;
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
@@ -9,10 +12,11 @@ const MAIN_CSS: Asset = asset!("/assets/main.css");
 #[derive(Routable, Clone, PartialEq)]
 #[rustfmt::skip]
 pub enum Route {
-    #[route("/")]
-    Home {},
     #[route("/login")]
     Login {},
+    #[layout(RequireAuth)]
+    #[route("/")]
+    Home {},
     #[route("/aac")]
     Aac {},
     #[route("/calm")]
@@ -41,10 +45,29 @@ fn main() {
 
 #[component]
 fn App() -> Element {
+    let auth = use_context_provider(|| Signal::new(Auth::Loading));
+    use_future(move || auth::restore(auth));
+
     rsx! {
         // shortcut: font loads from Google Fonts at runtime, falls back to system font offline; bundle the .ttf if the app must work offline
         document::Link { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap" }
         document::Stylesheet { href: MAIN_CSS }
         Router::<Route> {}
+    }
+}
+
+/// Every route except /login: wait for the saved session, send logged-out users to /login.
+#[component]
+fn RequireAuth() -> Element {
+    let auth = auth::use_auth();
+    let nav = navigator();
+    use_effect(move || {
+        if auth() == Auth::LoggedOut {
+            nav.replace(Route::Login {});
+        }
+    });
+    match auth() {
+        Auth::LoggedIn(_) => rsx! { Outlet::<Route> {} },
+        _ => rsx! {},
     }
 }

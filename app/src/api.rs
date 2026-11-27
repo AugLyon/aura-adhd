@@ -1,0 +1,61 @@
+//! One function per server endpoint.
+use serde::de::DeserializeOwned;
+use shared::{ApiErrorBody, AuthResp, LoginReq, Profile, RegisterReq};
+use std::sync::LazyLock;
+use std::time::Duration;
+
+/// Set `AURA_API` at build time to point at another server.
+/// The Android emulator reaches the host machine as 10.0.2.2.
+const BASE: &str = match option_env!("AURA_API") {
+    Some(url) => url,
+    None if cfg!(target_os = "android") => "http://10.0.2.2:3000",
+    None => "http://127.0.0.1:3000",
+};
+
+static CLIENT: LazyLock<reqwest::Client> =
+    LazyLock::new(|| reqwest::Client::builder().timeout(Duration::from_secs(10)).build().expect("http client"));
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ApiError {
+    /// `None` when the server could not be reached.
+    pub status: Option<u16>,
+    pub message: String,
+}
+
+impl ApiError {
+    pub fn is_unauthorized(&self) -> bool {
+        self.status == Some(401)
+    }
+}
+
+async fn send<T: DeserializeOwned>(req: reqwest::RequestBuilder) -> Result<T, ApiError> {
+    let offline = |_| ApiError { status: None, message: "Không kết nối được máy chủ. Bạn thử lại nhé.".into() };
+    let res = req.send().await.map_err(offline)?;
+    let status = res.status();
+    if status.is_success() {
+        return res.json().await.map_err(offline);
+    }
+    let message = res
+        .json::<ApiErrorBody>()
+        .await
+        .map(|b| b.error)
+        .unwrap_or_else(|_| format!("Lỗi máy chủ ({status})"));
+    Err(ApiError { status: Some(status.as_u16()), message })
+}
+
+pub async fn register(req: &RegisterReq) -> Result<AuthResp, ApiError> {
+    send(CLIENT.post(format!("{BASE}/api/auth/register")).json(req)).await
+}
+
+pub async fn login(req: &LoginReq) -> Result<AuthResp, ApiError> {
+    send(CLIENT.post(format!("{BASE}/api/auth/login")).json(req)).await
+}
+
+pub async fn me(token: &str) -> Result<Profile, ApiError> {
+    send(CLIENT.get(format!("{BASE}/api/me")).bearer_auth(token)).await
+}
+
+pub async fn logout(token: &str) -> Result<(), ApiError> {
+    let res = CLIENT.post(format!("{BASE}/api/auth/logout")).bearer_auth(token).send().await;
+    res.map(|_| ()).map_err(|_| ApiError { status: None, message: "Không kết nối được máy chủ.".into() })
+}
