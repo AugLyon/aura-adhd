@@ -4,7 +4,7 @@ mod login;
 mod parent;
 pub use home::Home;
 pub use login::Login;
-pub use parent::ParentGate;
+pub use parent::{ActivityEdit, ActivitySteps, Draft, ParentGate, ParentSchedule};
 
 use crate::components::{Icon, ICON_BACK};
 use dioxus::prelude::*;
@@ -39,18 +39,8 @@ pub fn StoryRead(id: i64) -> Element { rsx! { Placeholder { title: "Truyện #{i
 #[component]
 pub fn Routine() -> Element { rsx! { Placeholder { title: "Thời gian biểu" } } }
 #[component]
-pub fn ParentSchedule() -> Element {
-    let auth = crate::auth::use_auth();
-    // shortcut: logout sits on the parent landing screen until a parent settings screen exists
-    rsx! {
-        Placeholder { title: "Thời gian biểu",
-            button { class: "btn-outline block", onclick: move |_| crate::auth::sign_out(auth), "Đăng xuất" }
-        }
-    }
-}
-#[component]
-pub fn ActivityEdit(id: i64) -> Element { rsx! { Placeholder { title: "Sửa hoạt động #{id}" } } }
-#[component]
 pub fn StoryEdit(id: i64) -> Element { rsx! { Placeholder { title: "Sửa truyện #{id}" } } }
+#[component]
+pub fn ParentStories() -> Element { rsx! { Placeholder { title: "Truyện xã hội" } } }
 #[component]
 pub fn ParentReport() -> Element { rsx! { Placeholder { title: "Báo cáo tuần" } } }

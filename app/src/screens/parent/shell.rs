@@ -1,0 +1,54 @@
+//! Frame shared by the parent screens (S6-03 …): bar, title, child card, section tabs, bottom action.
+use crate::auth::{self, use_auth};
+use crate::components::*;
+use crate::Route;
+use dioxus::prelude::*;
+
+const TABS: [(&str, Route); 3] = [
+    ("Thời gian biểu", Route::ParentSchedule {}),
+    ("Truyện xã hội", Route::ParentStories {}),
+    ("Báo cáo tuần", Route::ParentReport {}),
+];
+
+#[component]
+pub fn ParentShell(title: String, subtitle: String, tab: usize, action: Element, children: Element) -> Element {
+    let auth = use_auth();
+    let nav = navigator();
+    let profile = auth::session(auth).map(|s| s.profile);
+
+    rsx! {
+        div { class: "screen",
+            div { class: "screen-body parent",
+                header { class: "gate-bar",
+                    button { class: "back-btn", "aria-label": "Quay lại", onclick: move |_| nav.go_back(),
+                        Icon { src: ICON_BACK, size: 20 }
+                    }
+                    span { class: "area-label", "Khu vực phụ huynh" }
+                }
+                div { class: "parent-title",
+                    h1 { "{title}" }
+                    p { "{subtitle}" }
+                }
+                if let Some(p) = profile {
+                    div { class: "profile-card",
+                        img { src: POBI_HAPPY, alt: "" }
+                        div {
+                            h2 { "{p.child_name}" }
+                            p { "{p.child_age} tuổi" }
+                        }
+                        button { class: "icon-btn", "aria-label": "Đăng xuất", onclick: move |_| auth::sign_out(auth),
+                            Icon { src: ICON_LOGOUT, size: 22 }
+                        }
+                    }
+                }
+                nav { class: "parent-tabs",
+                    for (i, (label, to)) in TABS.into_iter().enumerate() {
+                        Link { class: if i == tab { "active" } else { "" }, to, "{label}" }
+                    }
+                }
+                {children}
+            }
+            footer { class: "gate-actions", {action} }
+        }
+    }
+}

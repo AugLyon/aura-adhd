@@ -51,3 +51,106 @@ pub struct PinStatus {
     /// Seconds until the gate unlocks again; 0 when not locked.
     pub locked_secs: u64,
 }
+
+// ---------- routine (thời gian biểu) ----------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Period {
+    Morning,
+    Noon,
+    Evening,
+}
+
+impl Period {
+    pub const ALL: [Period; 3] = [Period::Morning, Period::Noon, Period::Evening];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Period::Morning => "morning",
+            Period::Noon => "noon",
+            Period::Evening => "evening",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Period::Morning => "Buổi sáng",
+            Period::Noon => "Buổi trưa",
+            Period::Evening => "Buổi tối",
+        }
+    }
+}
+
+/// Activity icon keys and their category labels; the app maps each key to an image.
+pub const ACTIVITY_ICONS: [(&str, &str); 6] = [
+    ("hygiene", "Vệ sinh cá nhân"),
+    ("chores", "Việc nhà"),
+    ("meal", "Ăn uống"),
+    ("school", "Đi học"),
+    ("daily", "Sinh hoạt"),
+    ("sleep", "Nghỉ ngơi"),
+];
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Step {
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    /// 0 = no timer for this step.
+    #[serde(default)]
+    pub duration_secs: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Activity {
+    pub name: String,
+    /// "HH:MM", 24h.
+    pub start_time: String,
+    /// A key of [`ACTIVITY_ICONS`].
+    pub icon: String,
+    #[serde(default)]
+    pub note: String,
+    pub steps: Vec<Step>,
+}
+
+impl Activity {
+    pub fn total_secs(&self) -> u32 {
+        self.steps.iter().map(|s| s.duration_secs).sum()
+    }
+
+    /// "06:40 · 3 bước · 3 phút" (duration only when some step has a timer).
+    pub fn summary(&self) -> String {
+        let mut s = format!("{} · {} bước", self.start_time, self.steps.len());
+        if self.total_secs() > 0 {
+            s += &format!(" · {}", format_duration(self.total_secs()));
+        }
+        s
+    }
+}
+
+/// "30 giây", "2 phút", "1 phút 30 giây".
+pub fn format_duration(secs: u32) -> String {
+    match (secs / 60, secs % 60) {
+        (0, s) => format!("{s} giây"),
+        (m, 0) => format!("{m} phút"),
+        (m, s) => format!("{m} phút {s} giây"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn durations_and_summary() {
+        assert_eq!(format_duration(30), "30 giây");
+        assert_eq!(format_duration(180), "3 phút");
+        assert_eq!(format_duration(90), "1 phút 30 giây");
+        let step = |d| Step { title: "x".into(), description: String::new(), duration_secs: d };
+        let mut a = Activity { name: "Đánh răng".into(), start_time: "06:40".into(), icon: "hygiene".into(), note: String::new(), steps: vec![step(30), step(120), step(30)] };
+        assert_eq!(a.summary(), "06:40 · 3 bước · 3 phút");
+        a.steps.iter_mut().for_each(|s| s.duration_secs = 0);
+        assert_eq!(a.summary(), "06:40 · 3 bước");
+    }
+}

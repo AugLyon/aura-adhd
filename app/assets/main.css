@@ -304,6 +304,105 @@ p { font-size: var(--p); color: var(--text-2); }
 }
 .gate-actions .block { min-height: 52px; }
 
+/* Parent area (S6-03 …) */
+.screen-body.parent { gap: 14px; }
+.parent-title h1 { font-size: 22px; }
+.parent-title p { margin-top: 4px; font-size: 13px; }
+.profile-card {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 72px; padding: 12px;
+  border-radius: var(--radius); background: var(--nude);
+}
+.profile-card img { width: 53px; }
+.profile-card > div { flex: 1; }
+.profile-card h2 { font-size: 17px; }
+.icon-btn {
+  display: grid; place-items: center;
+  width: 44px; height: 44px; flex: none;
+  border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--primary);
+}
+.parent-tabs {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  padding: 4px; border-radius: 16px; background: var(--ivory-light);
+}
+.parent-tabs a {
+  display: grid; place-items: center; min-height: 48px; padding: 0 4px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2); font-size: 13px; font-weight: 600; text-align: center; text-decoration: none;
+}
+.parent-tabs a.active { background: var(--primary); color: var(--on-action); }
+.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.chip {
+  min-height: 44px; border: 1px solid var(--stone); border-radius: 999px;
+  background: none; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 600;
+}
+.chip.active { border-color: var(--rose); background: var(--rose-light); color: var(--primary); }
+.list-summary { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); }
+.activity-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.activity-row {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 60px; padding: 8px 4px 8px 14px;
+  border-radius: 16px; background: var(--ivory-light);
+}
+.activity-icon { color: var(--primary); display: grid; }
+.activity-text { flex: 1; min-width: 0; }
+.activity-text h3 { font-size: 15px; font-weight: 600; }
+.activity-text p { margin-top: 2px; }
+.note-card {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px; border-radius: 16px; background: var(--rose-light); color: var(--primary);
+}
+.note-card p { font-size: 13px; }
+.saved { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 24px; text-align: center; }
+.saved img { width: 126px; }
+.saved h2 { font-size: 20px; }
+.saved p { font-size: 14px; line-height: 1.5; }
+
+/* Forms in the parent area */
+.form { display: flex; flex-direction: column; gap: 12px; }
+.form > h2 { font-size: 18px; }
+.form-field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.form-field > span { font-size: 13px; font-weight: 600; color: var(--text); }
+.form-row { display: flex; gap: 8px; }
+.box {
+  width: 100%; min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--stone); border-radius: var(--radius-sm);
+  background: var(--ivory-light); color: var(--text);
+  font: inherit; font-size: 16px;
+  -webkit-appearance: none; appearance: none;
+  -webkit-user-select: text; user-select: text;
+}
+.box:focus { outline: 0; border-color: var(--primary); }
+/* A row that opens a native <select> laid invisibly over it */
+.icon-pick, .duration-pill { position: relative; display: flex; align-items: center; gap: 10px; color: var(--primary); }
+.icon-pick select, .duration-pill select { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; }
+.steps-heading { display: flex; justify-content: space-between; align-items: baseline; }
+.steps-heading h2 { font-size: 18px; }
+.steps-heading span { font-size: 13px; color: var(--text-2); }
+.step-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 16px; background: var(--ivory-light); }
+.step-title { display: flex; align-items: center; gap: 8px; }
+.step-no { font-weight: 700; color: var(--latte); }
+.step-card input {
+  flex: 1; min-width: 0; padding: 4px 0;
+  border: 0; border-bottom: 1px dashed transparent; outline: 0;
+  background: none; color: var(--text); font: inherit; font-size: 16px;
+  -webkit-user-select: text; user-select: text;
+}
+.step-card input:focus { border-bottom-color: var(--latte); }
+.step-title input { font-weight: 600; }
+.step-card .step-desc { font-size: 14px; color: var(--text-2); }
+.duration-pill {
+  align-self: flex-start; min-height: 28px; padding: 0 10px;
+  border-radius: 999px; background: var(--rose-light); font-size: 13px; font-weight: 600;
+}
+.timer-note h3 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.honey-jar {
+  position: relative; flex: none; width: 48px; height: 58px;
+  border: 2px solid var(--latte); border-radius: 10px 10px 14px 14px; overflow: hidden; background: var(--ivory-light);
+}
+.honey-jar span { position: absolute; inset: 40% 0 0; background: #e8b04f; }
+
 .back-header {
   display: flex;
   align-items: center;

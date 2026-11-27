@@ -16,10 +16,12 @@ pub fn app(db: SqlitePool) -> Router {
         .route("/api/me", get(me))
         .route("/api/parent/pin", get(pin::status).put(pin::set))
         .route("/api/parent/verify-pin", post(pin::verify))
+        .route("/api/routine", get(routine::get).put(routine::put))
         .with_state(db)
 }
 
 mod pin;
+mod routine;
 
 pub async fn migrate(db: &SqlitePool) -> Result<(), sqlx::migrate::MigrateError> {
     sqlx::migrate!().run(db).await
@@ -110,6 +112,7 @@ async fn register(State(db): State<SqlitePool>, Json(req): Json<RegisterReq>) ->
         _ => e.into(),
     })?;
 
+    routine::seed(&db, id).await?;
     let token = new_session(&db, id).await?;
     let profile = Profile { email, child_name, child_age: req.child_age };
     Ok((StatusCode::CREATED, Json(AuthResp { token, profile })))

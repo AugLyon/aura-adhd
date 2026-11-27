@@ -15,6 +15,26 @@ pub const ICON_BACKSPACE: Asset = asset!("/assets/ionicons/backspace-outline.svg
 pub const ICON_INFO: Asset = asset!("/assets/ionicons/information-circle-outline.svg");
 pub const ICON_LOCK_CLOSED: Asset = asset!("/assets/ionicons/lock-closed-outline.svg");
 pub const ICON_TIMER: Asset = asset!("/assets/ionicons/timer-outline.svg");
+pub const ICON_EDIT: Asset = asset!("/assets/feather/edit.svg");
+pub const ICON_LOGOUT: Asset = asset!("/assets/ionicons/log-out-outline.svg");
+pub const ICON_CHECKLIST: Asset = asset!("/assets/ionicons/list-outline.svg");
+const ICON_CHECK_SQUARE: Asset = asset!("/assets/feather/check-square.svg");
+const ICON_RESTAURANT: Asset = asset!("/assets/ionicons/restaurant-outline.svg");
+const ICON_SUNRISE: Asset = asset!("/assets/feather/sunrise.svg");
+const ICON_MOON: Asset = asset!("/assets/ionicons/moon-outline.svg");
+
+/// Image for an activity icon key (see `shared::ACTIVITY_ICONS`).
+pub fn activity_icon(key: &str) -> Asset {
+    match key {
+        "hygiene" => ICON_TIMER,
+        "chores" => ICON_CHECK_SQUARE,
+        "meal" => ICON_RESTAURANT,
+        "school" => ICON_SUNRISE,
+        "sleep" => ICON_MOON,
+        _ => ICON_CHECKLIST,
+    }
+}
+
 pub const ICON_MAIL: Asset = asset!("/assets/feather/mail.svg");
 pub const ICON_LOCK: Asset = asset!("/assets/feather/lock.svg");
 pub const ICON_EYE: Asset = asset!("/assets/feather/eye.svg");

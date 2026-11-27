@@ -1,6 +1,6 @@
 //! One function per server endpoint.
 use serde::de::DeserializeOwned;
-use shared::{ApiErrorBody, AuthResp, LoginReq, PinReq, PinStatus, Profile, RegisterReq};
+use shared::{Activity, ApiErrorBody, AuthResp, LoginReq, Period, PinReq, PinStatus, Profile, RegisterReq};
 use std::sync::LazyLock;
 use std::time::Duration;
 
@@ -69,6 +69,14 @@ pub async fn set_pin(token: &str, pin: &str) -> Result<(), ApiError> {
 
 pub async fn verify_pin(token: &str, pin: &str) -> Result<PinStatus, ApiError> {
     send(CLIENT.post(format!("{BASE}/api/parent/verify-pin")).bearer_auth(token).json(&PinReq { pin: pin.into() })).await
+}
+
+pub async fn get_routine(token: &str, period: Period) -> Result<Vec<Activity>, ApiError> {
+    send(CLIENT.get(format!("{BASE}/api/routine?period={}", period.as_str())).bearer_auth(token)).await
+}
+
+pub async fn put_routine(token: &str, period: Period, list: &[Activity]) -> Result<Vec<Activity>, ApiError> {
+    send(CLIENT.put(format!("{BASE}/api/routine?period={}", period.as_str())).bearer_auth(token).json(list)).await
 }
 
 pub async fn logout(token: &str) -> Result<(), ApiError> {

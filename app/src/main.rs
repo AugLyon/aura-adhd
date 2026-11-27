@@ -33,6 +33,10 @@ pub enum Route {
     ParentSchedule {},
     #[route("/parent/activity/:id")]
     ActivityEdit { id: i64 },
+    #[route("/parent/activity/:id/steps")]
+    ActivitySteps { id: i64 },
+    #[route("/parent/stories")]
+    ParentStories {},
     #[route("/parent/stories/:id")]
     StoryEdit { id: i64 },
     #[route("/parent/report")]
@@ -46,6 +50,7 @@ fn main() {
 #[component]
 fn App() -> Element {
     let auth = use_context_provider(|| Signal::new(Auth::Loading));
+    use_context_provider(|| Signal::new(Draft::default()));
     use_future(move || auth::restore(auth));
 
     rsx! {
