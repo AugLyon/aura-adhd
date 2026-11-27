@@ -74,6 +74,7 @@ pub fn start_mic() -> document::Eval {
             }, 100);
             await new Promise(() => {});
         } catch (e) {
+            console.error('AURA mic: ' + e + ' secure=' + window.isSecureContext + ' origin=' + location.origin);
             cleanup();
             dioxus.send(-1);
         }"#,

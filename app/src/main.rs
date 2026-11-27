@@ -13,6 +13,7 @@ const MAIN_CSS: Asset = asset!("/assets/main.css");
 #[derive(Routable, Clone, PartialEq)]
 #[rustfmt::skip]
 pub enum Route {
+    #[layout(BackBridge)]
     #[route("/login")]
     Login {},
     #[layout(RequireAuth)]
@@ -64,6 +65,33 @@ fn App() -> Element {
         document::Stylesheet { href: MAIN_CSS }
         Router::<Route> {}
     }
+}
+
+/// Lets the Android Back key (see android/MainActivity.kt) use the router's history instead of closing the app.
+#[component]
+fn BackBridge() -> Element {
+    let nav = navigator();
+    // Reading the route re-renders this on every screen change; the history itself isn't reactive.
+    let _route = use_route::<Route>();
+    let can_go_back = nav.can_go_back();
+    // The page answers the native side's question "can you go back?" from this flag.
+    use_effect(use_reactive!(|can_go_back| {
+        document::eval(&format!("window.__auraCanBack = {can_go_back}"));
+    }));
+    use_future(move || async move {
+        let mut back = document::eval(
+            r#"window.__auraBack = () => {
+                if (!window.__auraCanBack) return 'exit';
+                dioxus.send('back');
+                return 'handled';
+            };
+            await new Promise(() => {});"#,
+        );
+        while back.recv::<String>().await.is_ok() {
+            nav.go_back();
+        }
+    });
+    rsx! { Outlet::<Route> {} }
 }
 
 /// Every route except /login: wait for the saved session, send logged-out users to /login.

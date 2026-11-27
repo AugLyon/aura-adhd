@@ -1,5 +1,7 @@
 [application]
 name = "aura"
+# System Back must go back one screen, not close the app (see the file).
+android_main_activity = "android/MainActivity.kt"
 
 [bundle]
 identifier = "com.aura.app"
@@ -7,3 +9,7 @@ publisher = "AURA"
 
 [permissions]
 microphone = { description = "AURA dùng micro để bé thổi bóng trong Góc Bình Yên. Âm thanh không được ghi lại hay gửi đi." }
+
+# Android's WebView asks for this together with RECORD_AUDIO and refuses the microphone if either is missing.
+[android.permissions]
+"android.permission.MODIFY_AUDIO_SETTINGS" = { description = "Cần để mở micro trong Góc Bình Yên." }
