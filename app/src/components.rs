@@ -37,6 +37,9 @@ pub fn activity_icon(key: &str) -> Asset {
     }
 }
 
+pub const ICON_STAR: Asset = asset!("/assets/ionicons/star.svg");
+pub const ICON_DONE: Asset = asset!("/assets/ionicons/checkmark-circle.svg");
+pub const ICON_ARROW_RIGHT: Asset = asset!("/assets/ionicons/arrow-forward-outline.svg");
 pub const ICON_MAIL: Asset = asset!("/assets/feather/mail.svg");
 pub const ICON_LOCK: Asset = asset!("/assets/feather/lock.svg");
 pub const ICON_EYE: Asset = asset!("/assets/feather/eye.svg");
@@ -124,6 +127,39 @@ pub fn NavBar() -> Element {
     }
 }
 
+/// "04:59"
+pub fn mmss(secs: u64) -> String {
+    format!("{:02}:{:02}", secs / 60, secs % 60)
+}
+
+/// Honey-jar timer: `level` 0.0 (empty) to 1.0 (full); CSS animates each change over one second.
+#[component]
+pub fn LiquidTimer(level: f64) -> Element {
+    let pct = (level.clamp(0.0, 1.0) * 100.0).round();
+    rsx! {
+        div { class: "jar", role: "img", "aria-label": "Bình mật ong còn {pct}%",
+            div { class: "jar-lid" }
+            div { class: "jar-body",
+                div { class: "jar-honey", style: "height: {pct}%" }
+                span { class: "jar-shine" }
+                span { class: "bubble one" }
+                span { class: "bubble two" }
+            }
+        }
+    }
+}
+
+/// Star counter pill in the child screens' top bar.
+#[component]
+pub fn StarCount(stars: u32) -> Element {
+    rsx! {
+        span { class: "star-count", "aria-label": "{stars} sao",
+            Icon { src: ICON_STAR, size: 16 }
+            "{stars}"
+        }
+    }
+}
+
 pub const PIN_LEN: usize = 4;
 
 /// Keypad input: `Some(d)` adds a digit, `None` deletes the last one.
@@ -170,7 +206,13 @@ pub fn PinPad(disabled: bool, onkey: EventHandler<Option<char>>) -> Element {
 
 #[cfg(test)]
 mod tests {
-    use super::pin_press;
+    use super::{mmss, pin_press};
+
+    #[test]
+    fn mmss_formats_countdown() {
+        assert_eq!(mmss(300), "05:00");
+        assert_eq!(mmss(59), "00:59");
+    }
 
     #[test]
     fn pin_press_caps_at_four_and_deletes() {

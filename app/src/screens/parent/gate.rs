@@ -14,10 +14,6 @@ enum Mode {
     Locked { secs: u64 },
 }
 
-fn mmss(secs: u64) -> String {
-    format!("{:02}:{:02}", secs / 60, secs % 60)
-}
-
 #[component]
 pub fn ParentGate() -> Element {
     let auth = use_auth();
@@ -166,14 +162,5 @@ pub fn ParentGate() -> Element {
                 button { class: "btn-outline block", onclick: move |_| { nav.replace(Route::Home {}); }, "Quay lại cho bé" }
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn mmss_formats_countdown() {
-        assert_eq!(super::mmss(300), "05:00");
-        assert_eq!(super::mmss(59), "00:59");
     }
 }

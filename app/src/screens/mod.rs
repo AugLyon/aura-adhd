@@ -2,8 +2,10 @@
 mod home;
 mod login;
 mod parent;
+mod routine;
 pub use home::Home;
 pub use login::Login;
+pub use routine::Routine;
 pub use parent::{ActivityEdit, ActivityNew, ActivitySteps, Draft, ParentGate, ParentSchedule};
 
 use crate::components::{Icon, ICON_BACK};
@@ -36,8 +38,6 @@ pub fn Calm() -> Element { rsx! { Placeholder { title: "Góc Bình Yên" } } }
 pub fn Stories() -> Element { rsx! { Placeholder { title: "Cảm xúc" } } }
 #[component]
 pub fn StoryRead(id: i64) -> Element { rsx! { Placeholder { title: "Truyện #{id}" } } }
-#[component]
-pub fn Routine() -> Element { rsx! { Placeholder { title: "Thời gian biểu" } } }
 #[component]
 pub fn StoryEdit(id: i64) -> Element { rsx! { Placeholder { title: "Sửa truyện #{id}" } } }
 #[component]

@@ -418,6 +418,97 @@ p { font-size: var(--p); color: var(--text-2); }
 }
 .honey-jar span { position: absolute; inset: 40% 0 0; background: #e8b04f; }
 
+/* Child routine (S4) */
+.screen-body.kid { gap: 16px; }
+.kid-bar { display: flex; align-items: center; gap: 8px; }
+.kid-bar h2 { flex: 1; font-size: 18px; }
+.star-count {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 32px; padding: 0 10px;
+  border-radius: 999px; background: var(--nude); color: var(--primary);
+  font-size: 13px; font-weight: 700;
+}
+.kid-hello h1 { font-size: 26px; }
+.kid-hello p { margin-top: 6px; font-size: 14px; }
+.kid-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.kid-item {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 80px; padding: 16px;
+  border-radius: var(--radius); background: var(--ivory-light);
+}
+.kid-item .activity-text h3 { font-size: 17px; }
+.kid-item.done { opacity: .75; }
+.kid-item.current { flex-direction: column; align-items: stretch; background: var(--nude); }
+.kid-item-row { display: flex; align-items: center; gap: 12px; }
+.kid-tag {
+  align-self: center; padding: 4px 10px; border-radius: 999px;
+  background: var(--rose-light); color: var(--primary); font-size: 12px; font-weight: 600;
+}
+.kid-foot { text-align: center; font-size: 13px; }
+.step-now p { font-size: 13px; }
+.step-now h1 { margin-top: 6px; font-size: 26px; }
+.timer-card, .praise-card {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 16px; border-radius: var(--radius); background: var(--ivory-light); text-align: center;
+}
+.timer-card h3 { font-size: 18px; font-weight: 700; }
+.timer-stage { position: relative; display: flex; justify-content: center; width: 100%; }
+.timer-pobi { position: absolute; left: 0; top: 96px; width: 56px; }
+.praise-card { flex-direction: row; text-align: left; color: var(--primary); }
+.praise-card img { width: 80px; }
+.praise-card h2 { margin-top: 4px; font-size: 20px; }
+.kid-steps h3 { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.kid-steps ol { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.kid-steps li {
+  display: flex; align-items: center; gap: 12px; min-height: 67px; padding: 0 16px;
+  border-radius: 16px; background: var(--ivory-light); color: var(--primary);
+}
+.kid-steps li.now { background: var(--nude); }
+.kid-steps li.done { opacity: .7; }
+.kid-steps h4 { font-size: 15px; font-weight: 600; color: var(--text); }
+.kid-steps .step-no { width: 24px; text-align: center; }
+.done-hero { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding-top: 8px; }
+.done-hero h1 { font-size: 26px; }
+.done-hero p { font-size: 14px; line-height: 1.5; }
+.done-pobi { position: relative; }
+.done-pobi img { width: 144px; }
+.done-pobi .badge {
+  position: absolute; right: -8px; bottom: 0;
+  display: grid; place-items: center; width: 48px; height: 48px;
+  border-radius: 50%; background: var(--primary); color: var(--on-action);
+}
+
+/* Honey-jar timer */
+.jar { display: flex; flex-direction: column; align-items: center; width: 200px; }
+.jar-lid { width: 144px; height: 16px; border-radius: 8px 8px 4px 4px; background: var(--latte); }
+.jar-body {
+  position: relative; width: 200px; height: 224px; overflow: hidden;
+  border: 4px solid var(--latte); border-radius: 28px 28px 44px 44px; background: #fffdf8;
+}
+.jar-honey {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(#f3c768, #e2a33f);
+  transition: height 1s linear;
+}
+.jar-shine { position: absolute; left: 12px; top: 24px; width: 5px; height: 48px; border-radius: 3px; background: rgba(255, 255, 255, .8); }
+.bubble { position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .6); }
+.bubble.one { left: 64px; bottom: 90px; width: 10px; height: 10px; }
+.bubble.two { left: 32px; bottom: 110px; width: 6px; height: 6px; }
+@media (prefers-reduced-motion: reduce) { .jar-honey { transition: none; } }
+
+/* Swipe to complete */
+.swipe {
+  position: relative; display: flex; align-items: center;
+  height: 64px; padding: 8px; border-radius: 999px; background: var(--nude);
+}
+.swipe-knob {
+  position: relative; z-index: 1;
+  display: grid; place-items: center; width: 48px; height: 48px; flex: none;
+  border-radius: 50%; background: var(--primary); color: var(--on-action);
+  touch-action: none;
+}
+.swipe-hint { position: absolute; left: 64px; right: 16px; text-align: center; font-size: 13px; font-weight: 600; color: var(--primary); }
+
 .back-header {
   display: flex;
   align-items: center;

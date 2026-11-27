@@ -53,6 +53,7 @@ fn main() {
 fn App() -> Element {
     let auth = use_context_provider(|| Signal::new(Auth::Loading));
     use_context_provider(|| Signal::new(Draft::default()));
+    use_context_provider(|| Signal::new(std::collections::HashSet::<String>::new())); // routine::DoneToday
     use_future(move || auth::restore(auth));
 
     rsx! {

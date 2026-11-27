@@ -154,3 +154,43 @@ mod tests {
         assert_eq!(a.summary(), "06:40 · 3 bước");
     }
 }
+
+// ---------- events (for stars and the weekly report) ----------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EventKind {
+    RoutineStepDone,
+    RoutineActivityDone,
+    AacSpoken,
+    CalmDone,
+    StoryRead,
+}
+
+impl EventKind {
+    /// Kinds that earn the child one star each.
+    pub const STAR_KINDS: [EventKind; 3] = [EventKind::RoutineActivityDone, EventKind::CalmDone, EventKind::StoryRead];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            EventKind::RoutineStepDone => "routine_step_done",
+            EventKind::RoutineActivityDone => "routine_activity_done",
+            EventKind::AacSpoken => "aac_spoken",
+            EventKind::CalmDone => "calm_done",
+            EventKind::StoryRead => "story_read",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EventReq {
+    pub kind: EventKind,
+    /// Short context, e.g. the activity name.
+    #[serde(default)]
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Stars {
+    pub stars: u32,
+}
