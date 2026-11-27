@@ -2,3 +2,18 @@
 name = "server"
 version = "0.1.0"
 edition = "2021"
+
+[dependencies]
+shared = { path = "../shared" }
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+argon2 = "0.5"
+password-hash = { version = "0.5", features = ["getrandom"] } # enables OsRng for salts
+uuid = { version = "1", features = ["v4"] }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+serde_json = "1"
