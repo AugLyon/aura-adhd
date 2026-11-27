@@ -23,13 +23,12 @@ pub async fn stars(State(db): State<SqlitePool>, user: AuthUser) -> Result<Json<
 }
 
 async fn count_stars(db: &SqlitePool, user_id: i64) -> Result<Stars, ApiError> {
-    let [a, b, c] = EventKind::STAR_KINDS.map(EventKind::as_str);
-    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM events WHERE user_id = ? AND kind IN (?, ?, ?)")
-        .bind(user_id)
-        .bind(a)
-        .bind(b)
-        .bind(c)
-        .fetch_one(db)
-        .await?;
-    Ok(Stars { stars: n as u32 })
+    let kinds = EventKind::STAR_KINDS.map(EventKind::as_str);
+    let marks = vec!["?"; kinds.len()].join(", ");
+    let sql = format!("SELECT count(*) FROM events WHERE user_id = ? AND kind IN ({marks})");
+    let mut query = sqlx::query_scalar::<_, i64>(&sql).bind(user_id);
+    for kind in kinds {
+        query = query.bind(kind);
+    }
+    Ok(Stars { stars: query.fetch_one(db).await? as u32 })
 }

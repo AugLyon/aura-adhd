@@ -16,9 +16,14 @@ async fn only_finished_activities_earn_stars() {
     assert_eq!(stars(&st), 1);
     let (_, st) = call(&app, "POST", "/api/events", Some(&token), Some(json!({ "kind": "calm_done" }))).await;
     assert_eq!(stars(&st), 2);
+    for kind in ["story_read", "emotion_done"] {
+        call(&app, "POST", "/api/events", Some(&token), Some(json!({ "kind": kind }))).await;
+    }
+    // Chatting with the AAC cards earns nothing.
+    call(&app, "POST", "/api/events", Some(&token), Some(json!({ "kind": "aac_spoken" }))).await;
 
     let (_, st) = call(&app, "GET", "/api/stars", Some(&token), None).await;
-    assert_eq!(stars(&st), 2);
+    assert_eq!(stars(&st), 4);
 }
 
 #[tokio::test]

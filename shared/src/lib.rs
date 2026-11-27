@@ -165,11 +165,13 @@ pub enum EventKind {
     AacSpoken,
     CalmDone,
     StoryRead,
+    EmotionDone,
 }
 
 impl EventKind {
     /// Kinds that earn the child one star each.
-    pub const STAR_KINDS: [EventKind; 3] = [EventKind::RoutineActivityDone, EventKind::CalmDone, EventKind::StoryRead];
+    pub const STAR_KINDS: [EventKind; 4] =
+        [EventKind::RoutineActivityDone, EventKind::CalmDone, EventKind::StoryRead, EventKind::EmotionDone];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -178,6 +180,7 @@ impl EventKind {
             EventKind::AacSpoken => "aac_spoken",
             EventKind::CalmDone => "calm_done",
             EventKind::StoryRead => "story_read",
+            EventKind::EmotionDone => "emotion_done",
         }
     }
 }
@@ -261,4 +264,93 @@ pub struct AacCard {
     pub label: String,
     /// Image key; the app maps it to an icon.
     pub icon: String,
+}
+
+// ---------- social stories (truyện xã hội) ----------
+
+/// The four kinds of sentence a social story is built from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SentenceType {
+    Descriptive,
+    Perspective,
+    Directive,
+    Affirmative,
+}
+
+impl SentenceType {
+    /// Pages of a story, in reading order.
+    pub const ALL: [SentenceType; 4] =
+        [SentenceType::Descriptive, SentenceType::Perspective, SentenceType::Directive, SentenceType::Affirmative];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SentenceType::Descriptive => "Mô tả tình huống",
+            SentenceType::Perspective => "Cảm xúc của mọi người",
+            SentenceType::Directive => "Bé có thể làm gì",
+            SentenceType::Affirmative => "Lời động viên",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StoryStatus {
+    /// Draft waiting for a parent; the child can't see it yet.
+    Pending,
+    Approved,
+}
+
+impl StoryStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            StoryStatus::Pending => "pending",
+            StoryStatus::Approved => "approved",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        [StoryStatus::Pending, StoryStatus::Approved].into_iter().find(|x| x.as_str() == s)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StoryPage {
+    pub sentence_type: SentenceType,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StorySummary {
+    pub id: i64,
+    pub title: String,
+    pub pages: u32,
+    pub status: StoryStatus,
+    /// The child has finished reading it at least once.
+    pub read: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Story {
+    pub id: i64,
+    pub title: String,
+    pub topic: String,
+    pub context: String,
+    pub status: StoryStatus,
+    pub pages: Vec<StoryPage>,
+}
+
+/// POST /api/stories: what the parent types; the server drafts the four pages.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NewStory {
+    pub topic: String,
+    #[serde(default)]
+    pub context: String,
+}
+
+/// PUT /api/stories/:id: the parent's edits to a draft.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateStory {
+    pub title: String,
+    pub pages: Vec<StoryPage>,
 }

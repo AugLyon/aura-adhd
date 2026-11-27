@@ -5,12 +5,14 @@ mod home;
 mod login;
 mod parent;
 mod routine;
+mod stories;
 pub use aac::Aac;
 pub use calm::Calm;
 pub use home::Home;
 pub use login::Login;
 pub use routine::Routine;
-pub use parent::{ActivityEdit, ActivityNew, ActivitySteps, Draft, ParentGate, ParentSchedule};
+pub use stories::{StoryRead, Stories};
+pub use parent::{ActivityEdit, ActivityNew, ActivitySteps, Draft, ParentGate, ParentSchedule, ParentStories, StoryEdit};
 
 use crate::components::{Icon, ICON_BACK};
 use dioxus::prelude::*;
@@ -34,13 +36,5 @@ fn Placeholder(title: String, children: Element) -> Element {
     }
 }
 
-#[component]
-pub fn Stories() -> Element { rsx! { Placeholder { title: "Cảm xúc" } } }
-#[component]
-pub fn StoryRead(id: i64) -> Element { rsx! { Placeholder { title: "Truyện #{id}" } } }
-#[component]
-pub fn StoryEdit(id: i64) -> Element { rsx! { Placeholder { title: "Sửa truyện #{id}" } } }
-#[component]
-pub fn ParentStories() -> Element { rsx! { Placeholder { title: "Truyện xã hội" } } }
 #[component]
 pub fn ParentReport() -> Element { rsx! { Placeholder { title: "Báo cáo tuần" } } }

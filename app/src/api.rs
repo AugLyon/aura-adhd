@@ -1,6 +1,9 @@
 //! One function per server endpoint.
 use serde::de::DeserializeOwned;
-use shared::{AacCard, Activity, ApiErrorBody, AuthResp, EventKind, EventReq, LoginReq, Period, PinReq, PinStatus, Profile, RegisterReq, Stars};
+use shared::{
+    AacCard, Activity, ApiErrorBody, AuthResp, EventKind, EventReq, LoginReq, NewStory, Period, PinReq, PinStatus, Profile, RegisterReq, Stars,
+    Story, StorySummary, UpdateStory,
+};
 use std::sync::LazyLock;
 use std::time::Duration;
 
@@ -85,6 +88,31 @@ pub async fn aac_cards(token: &str) -> Result<Vec<AacCard>, ApiError> {
 
 pub async fn aac_predict(token: &str, last: i64) -> Result<Vec<AacCard>, ApiError> {
     send(CLIENT.get(format!("{BASE}/api/aac/predict?last={last}")).bearer_auth(token)).await
+}
+
+pub async fn list_stories(token: &str, approved_only: bool) -> Result<Vec<StorySummary>, ApiError> {
+    let q = if approved_only { "?status=approved" } else { "" };
+    send(CLIENT.get(format!("{BASE}/api/stories{q}")).bearer_auth(token)).await
+}
+
+pub async fn get_story(token: &str, id: i64) -> Result<Story, ApiError> {
+    send(CLIENT.get(format!("{BASE}/api/stories/{id}")).bearer_auth(token)).await
+}
+
+pub async fn create_story(token: &str, req: &NewStory) -> Result<Story, ApiError> {
+    send(CLIENT.post(format!("{BASE}/api/stories")).bearer_auth(token).json(req)).await
+}
+
+pub async fn update_story(token: &str, id: i64, req: &UpdateStory) -> Result<Story, ApiError> {
+    send(CLIENT.put(format!("{BASE}/api/stories/{id}")).bearer_auth(token).json(req)).await
+}
+
+pub async fn approve_story(token: &str, id: i64) -> Result<Story, ApiError> {
+    send(CLIENT.post(format!("{BASE}/api/stories/{id}/approve")).bearer_auth(token)).await
+}
+
+pub async fn delete_story(token: &str, id: i64) -> Result<(), ApiError> {
+    send(CLIENT.delete(format!("{BASE}/api/stories/{id}")).bearer_auth(token)).await
 }
 
 pub async fn post_event(token: &str, kind: EventKind, detail: &str) -> Result<Stars, ApiError> {

@@ -27,11 +27,9 @@ pub fn sentence_text(sentence: &[AacCard]) -> String {
 }
 
 const ICON_TRASH: Asset = asset!("/assets/ionicons/trash-outline.svg");
-const ICON_VOLUME: Asset = asset!("/assets/ionicons/volume-high-outline.svg");
-const ICON_CLOSE: Asset = asset!("/assets/ionicons/close-outline.svg");
 
 /// Card image for an icon key stored on the server.
-fn card_icon(key: &str) -> Asset {
+pub fn card_icon(key: &str) -> Asset {
     match key {
         "hand-left" => asset!("/assets/ionicons/hand-left-outline.svg"),
         "thumbs-down" => asset!("/assets/ionicons/thumbs-down-outline.svg"),

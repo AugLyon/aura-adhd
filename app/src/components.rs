@@ -40,6 +40,9 @@ pub fn activity_icon(key: &str) -> Asset {
 pub const ICON_STAR: Asset = asset!("/assets/ionicons/star.svg");
 pub const ICON_DONE: Asset = asset!("/assets/ionicons/checkmark-circle.svg");
 pub const ICON_ARROW_RIGHT: Asset = asset!("/assets/ionicons/arrow-forward-outline.svg");
+pub const ICON_CLOSE: Asset = asset!("/assets/ionicons/close-outline.svg");
+pub const ICON_VOLUME: Asset = asset!("/assets/ionicons/volume-high-outline.svg");
+pub const ICON_BOOK: Asset = asset!("/assets/ionicons/book-outline.svg");
 pub const ICON_MAIL: Asset = asset!("/assets/feather/mail.svg");
 pub const ICON_LOCK: Asset = asset!("/assets/feather/lock.svg");
 pub const ICON_EYE: Asset = asset!("/assets/feather/eye.svg");

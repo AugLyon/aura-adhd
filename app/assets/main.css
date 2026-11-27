@@ -614,3 +614,55 @@ p { font-size: var(--p); color: var(--text-2); }
 .dot-todo { color: var(--stone); }
 .link.hold { touch-action: none; -webkit-touch-callout: none; }
 .calm-stars { font-weight: 700; color: var(--primary); }
+
+/* Stories (S3, S6-04..06, S7) */
+.pill-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px; border-radius: 999px; background: var(--ivory-light); }
+.pill-switch button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; border: 0; border-radius: 999px; background: none; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 600;
+}
+.pill-switch button.active { background: var(--primary); color: var(--on-action); }
+.quiz-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.segments { display: flex; gap: 8px; margin-top: 8px; }
+.segments span { flex: 1; height: 4px; border-radius: 2px; background: var(--stone); }
+.segments span.on { background: var(--primary); }
+.quiz-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px; border-radius: var(--radius); background: var(--ivory-light); text-align: center; }
+.quiz-situation { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.quiz-situation img { width: 112px; }
+.quiz-situation p { font-size: 16px; color: var(--text); }
+.quiz-card h2 { font-size: 18px; }
+.note-card.correct { background: var(--nude); }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choice {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 72px;
+  border: 1px solid var(--stone); border-radius: 16px; background: var(--ivory-light);
+  color: var(--text); font: inherit; font-size: 16px; font-weight: 600;
+}
+.choice:disabled { opacity: .45; }
+.choice.right { opacity: 1; border-color: var(--primary); background: var(--nude); color: var(--primary); }
+.shelf { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.story-card { width: 100%; padding: 12px; border: 1px solid var(--stone); border-radius: var(--radius); background: var(--ivory-light); color: var(--text); font: inherit; text-align: left; }
+.story-cover { display: grid; place-items: center; height: 128px; border-radius: 14px; background: linear-gradient(135deg, var(--nude), var(--rose-light)); }
+.story-cover img { width: 96px; }
+.story-card h3 { margin: 8px 0 6px; font-size: 17px; }
+.story-meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-2); }
+.kid-tag.new { background: var(--primary); color: var(--on-action); }
+.kid-tag.ok { background: var(--nude); }
+.story-page { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: var(--radius); background: var(--ivory-light); }
+.story-art { display: grid; place-items: center; height: 220px; border-radius: 16px; background: linear-gradient(135deg, var(--nude), var(--rose-light)); color: var(--primary); }
+.story-text { font-size: 19px; line-height: 1.5; color: var(--text); }
+.pobi-reads {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px;
+  border: 0; border-radius: 16px; background: var(--rose-light); color: var(--primary); font: inherit; font-size: 15px; font-weight: 600;
+}
+.pobi-reads img { width: 40px; }
+.pobi-reads span { flex: 1; text-align: left; }
+.reward-stage { position: relative; }
+.reward-stage img { width: 160px; }
+.reward-star { position: absolute; right: -16px; top: -8px; color: #e2a33f; }
+.area { min-height: 84px; padding: 10px 12px; resize: vertical; font-family: inherit; line-height: 1.4; }
+.story-part { padding: 12px 16px; border-radius: 16px; background: var(--ivory-light); }
+.story-part h3 { margin-bottom: 6px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--latte); }
+.story-part p { font-size: 15px; line-height: 1.5; color: var(--text); }
+.action-row { display: flex; gap: 8px; }
+.action-row .btn-outline { flex: 1; }

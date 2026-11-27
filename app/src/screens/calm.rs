@@ -118,7 +118,7 @@ pub fn Calm() -> Element {
     let token = auth::session(auth).map(|s| s.token).unwrap_or_default();
 
     let mut state = use_signal(Breath::new);
-    let mut level = use_signal(|| 0.0f64);
+    let level = use_signal(|| 0.0f64);
     let mut hold = use_signal(|| false);
     let mut mic_ok = use_signal(|| true);
     let mut stars = use_signal(|| None::<u32>);
