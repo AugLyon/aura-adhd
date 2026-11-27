@@ -1,0 +1,63 @@
+-- Symbol cards are the same for every family; predictions are a fixed "after A, offer B" table.
+CREATE TABLE aac_cards (
+    id       INTEGER PRIMARY KEY,
+    category TEXT NOT NULL,
+    label    TEXT NOT NULL,
+    icon     TEXT NOT NULL
+);
+
+CREATE TABLE aac_next (
+    card_id      INTEGER NOT NULL REFERENCES aac_cards(id),
+    next_card_id INTEGER NOT NULL REFERENCES aac_cards(id),
+    position     INTEGER NOT NULL,
+    PRIMARY KEY (card_id, next_card_id)
+);
+
+INSERT INTO aac_cards (id, category, label, icon) VALUES
+ (1,  'needs',      'Con muốn',    'hand-left'),
+ (2,  'needs',      'Không muốn',  'thumbs-down'),
+ (3,  'needs',      'Giúp con',    'help-buoy'),
+ (4,  'needs',      'Đi vệ sinh',  'body'),
+ (5,  'needs',      'Đi ngủ',      'bed'),
+ (6,  'needs',      'Về nhà',      'home'),
+ (7,  'emotions',   'Vui',         'happy'),
+ (8,  'emotions',   'Buồn',        'sad'),
+ (9,  'emotions',   'Giận',        'flame'),
+ (10, 'emotions',   'Lo lắng',     'alert-circle'),
+ (11, 'emotions',   'Sợ',          'eye'),
+ (12, 'emotions',   'Mệt',         'battery-dead'),
+ (13, 'food',       'Nước',        'water'),
+ (14, 'food',       'Sữa',         'cafe'),
+ (15, 'food',       'Cơm',         'restaurant'),
+ (16, 'food',       'Bánh',        'pizza'),
+ (17, 'food',       'Trái cây',    'nutrition'),
+ (18, 'food',       'Rau',         'leaf'),
+ (19, 'words',      'Nữa',         'add-circle'),
+ (20, 'words',      'Cảm ơn',      'heart'),
+ (21, 'activities', 'Đi chơi',     'walk'),
+ (22, 'activities', 'Đi học',      'school'),
+ (23, 'activities', 'Tắm',         'rainy'),
+ (24, 'activities', 'Vẽ',          'color-palette'),
+ (25, 'activities', 'Đọc sách',    'book'),
+ (26, 'activities', 'Xem phim',    'tv'),
+ (27, 'toys',       'Bóng',        'football'),
+ (28, 'toys',       'Xe',          'car'),
+ (29, 'toys',       'Xếp hình',    'extension-puzzle'),
+ (30, 'toys',       'Gấu bông',    'paw'),
+ (31, 'toys',       'Đàn',         'musical-notes'),
+ (32, 'toys',       'Búp bê',      'flower');
+
+-- After "Con muốn" the design offers Nước, Nữa, Cảm ơn.
+INSERT INTO aac_next (card_id, next_card_id, position) VALUES
+ (1, 13, 0), (1, 19, 1), (1, 20, 2),
+ (2, 13, 0), (2, 15, 1), (2, 19, 2);
+
+-- Everything else: "Nữa" then "Cảm ơn"; feelings can ask for help.
+INSERT INTO aac_next (card_id, next_card_id, position)
+    SELECT id, 19, 0 FROM aac_cards WHERE category IN ('needs', 'food', 'activities', 'toys') AND id > 2;
+INSERT INTO aac_next (card_id, next_card_id, position)
+    SELECT id, 20, 1 FROM aac_cards WHERE category IN ('needs', 'food', 'activities', 'toys') AND id > 2;
+INSERT INTO aac_next (card_id, next_card_id, position)
+    SELECT id, 3, 0 FROM aac_cards WHERE category = 'emotions';
+INSERT INTO aac_next (card_id, next_card_id, position)
+    SELECT id, 20, 1 FROM aac_cards WHERE category = 'emotions';

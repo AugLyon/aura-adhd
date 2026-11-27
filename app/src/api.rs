@@ -1,6 +1,6 @@
 //! One function per server endpoint.
 use serde::de::DeserializeOwned;
-use shared::{Activity, ApiErrorBody, AuthResp, EventKind, EventReq, LoginReq, Period, PinReq, PinStatus, Profile, RegisterReq, Stars};
+use shared::{AacCard, Activity, ApiErrorBody, AuthResp, EventKind, EventReq, LoginReq, Period, PinReq, PinStatus, Profile, RegisterReq, Stars};
 use std::sync::LazyLock;
 use std::time::Duration;
 
@@ -77,6 +77,14 @@ pub async fn get_routine(token: &str, period: Period) -> Result<Vec<Activity>, A
 
 pub async fn put_routine(token: &str, period: Period, list: &[Activity]) -> Result<Vec<Activity>, ApiError> {
     send(CLIENT.put(format!("{BASE}/api/routine?period={}", period.as_str())).bearer_auth(token).json(list)).await
+}
+
+pub async fn aac_cards(token: &str) -> Result<Vec<AacCard>, ApiError> {
+    send(CLIENT.get(format!("{BASE}/api/aac/cards")).bearer_auth(token)).await
+}
+
+pub async fn aac_predict(token: &str, last: i64) -> Result<Vec<AacCard>, ApiError> {
+    send(CLIENT.get(format!("{BASE}/api/aac/predict?last={last}")).bearer_auth(token)).await
 }
 
 pub async fn post_event(token: &str, kind: EventKind, detail: &str) -> Result<Stars, ApiError> {

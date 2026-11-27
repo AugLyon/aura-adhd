@@ -194,3 +194,71 @@ pub struct EventReq {
 pub struct Stars {
     pub stars: u32,
 }
+
+// ---------- AAC (giao tiếp bằng thẻ) ----------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AacCategory {
+    Needs,
+    Emotions,
+    Food,
+    Activities,
+    Toys,
+    /// Connecting words ("Nữa", "Cảm ơn"): only offered as predictions, no tab.
+    Words,
+}
+
+impl AacCategory {
+    pub const ALL: [AacCategory; 6] = [
+        AacCategory::Needs,
+        AacCategory::Emotions,
+        AacCategory::Food,
+        AacCategory::Activities,
+        AacCategory::Toys,
+        AacCategory::Words,
+    ];
+    /// Categories that get a tab.
+    pub const TABS: [AacCategory; 5] = [
+        AacCategory::Needs,
+        AacCategory::Emotions,
+        AacCategory::Food,
+        AacCategory::Activities,
+        AacCategory::Toys,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AacCategory::Needs => "needs",
+            AacCategory::Emotions => "emotions",
+            AacCategory::Food => "food",
+            AacCategory::Activities => "activities",
+            AacCategory::Toys => "toys",
+            AacCategory::Words => "words",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.as_str() == s)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            AacCategory::Needs => "Nhu cầu",
+            AacCategory::Emotions => "Cảm xúc",
+            AacCategory::Food => "Ăn uống",
+            AacCategory::Activities => "Hoạt động",
+            AacCategory::Toys => "Đồ chơi",
+            AacCategory::Words => "Từ nối",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AacCard {
+    pub id: i64,
+    pub category: AacCategory,
+    pub label: String,
+    /// Image key; the app maps it to an icon.
+    pub icon: String,
+}

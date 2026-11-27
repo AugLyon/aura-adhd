@@ -17,11 +17,14 @@ pub fn app(db: SqlitePool) -> Router {
         .route("/api/parent/pin", get(pin::status).put(pin::set))
         .route("/api/parent/verify-pin", post(pin::verify))
         .route("/api/routine", get(routine::get).put(routine::put))
+        .route("/api/aac/cards", get(aac::cards))
+        .route("/api/aac/predict", get(aac::predict))
         .route("/api/events", post(events::post))
         .route("/api/stars", get(events::stars))
         .with_state(db)
 }
 
+mod aac;
 mod events;
 mod pin;
 mod routine;

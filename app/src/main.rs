@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 
 mod api;
 mod auth;
+mod native;
 mod components;
 mod screens;
 use auth::Auth;
