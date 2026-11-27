@@ -1,0 +1,3 @@
+[workspace]
+members = ["shared", "server", "app"]
+resolver = "2"

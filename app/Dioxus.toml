@@ -1,0 +1,6 @@
+[application]
+name = "aura"
+
+[bundle]
+identifier = "com.aura.app"
+publisher = "AURA"

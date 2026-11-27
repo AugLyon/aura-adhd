@@ -1,0 +1,12 @@
+[package]
+name = "aura"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+dioxus = { version = "0.7", features = ["router"] }
+
+[features]
+default = ["mobile"]
+mobile = ["dioxus/mobile"]
+desktop = ["dioxus/desktop"]
