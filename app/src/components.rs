@@ -1,3 +1,4 @@
+use crate::Route;
 use dioxus::prelude::*;
 
 pub const POBI_HAPPY: Asset = asset!("/assets/pobi/pobi-happy.svg");
@@ -9,6 +10,7 @@ pub const ICON_WIND: Asset = asset!("/assets/feather/wind.svg");
 pub const ICON_HAPPY: Asset = asset!("/assets/ionicons/happy-outline.svg");
 pub const ICON_SHIELD: Asset = asset!("/assets/ionicons/shield-outline.svg");
 pub const ICON_SETTINGS: Asset = asset!("/assets/ionicons/settings-outline.svg");
+pub const ICON_BACK: Asset = asset!("/assets/ionicons/chevron-back-outline.svg");
 
 /// Monochrome icon that takes the surrounding text color.
 #[component]
@@ -69,22 +71,21 @@ pub fn PobiCard(label: String, message: String, pobi: Asset, children: Element) 
     }
 }
 
-pub const NAV_ITEMS: [(&str, Asset); 5] = [
-    ("Giao tiếp", ICON_HAND),
-    ("Bình yên", ICON_WIND),
-    ("Cảm xúc", ICON_HAPPY),
-    ("Lịch", ICON_SHIELD),
-    ("Cha mẹ", ICON_SETTINGS),
+const NAV_ITEMS: [(&str, Asset, Route); 5] = [
+    ("Giao tiếp", ICON_HAND, Route::Aac {}),
+    ("Bình yên", ICON_WIND, Route::Calm {}),
+    ("Cảm xúc", ICON_HAPPY, Route::Stories {}),
+    ("Lịch", ICON_SHIELD, Route::Routine {}),
+    ("Cha mẹ", ICON_SETTINGS, Route::ParentGate {}),
 ];
 
+/// Bottom navigation; only the Home screen has it in the design.
 #[component]
-pub fn NavBar(selected: Option<usize>, onselect: EventHandler<usize>) -> Element {
+pub fn NavBar() -> Element {
     rsx! {
         nav { class: "nav-bar",
-            for (i, (label, icon)) in NAV_ITEMS.into_iter().enumerate() {
-                button {
-                    class: if selected == Some(i) { "nav-item selected" } else { "nav-item" },
-                    onclick: move |_| onselect.call(i),
+            for (label, icon, to) in NAV_ITEMS {
+                Link { class: "nav-item", to,
                     Icon { src: icon }
                     "{label}"
                 }
