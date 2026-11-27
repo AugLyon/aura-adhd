@@ -126,6 +126,156 @@ pub fn ActivityEdit(id: i64) -> Element {
                         oninput: move |e| edit(&|a| a.note = e.value()) }
                 }
                 button { class: "btn-outline block", onclick: move |_| { nav.push(Route::ActivitySteps { id }); }, "{steps_label}" }
+                // Only the draft changes; "Lưu thay đổi" on the overview saves it (S6-16).
+                button { class: "link center danger",
+                    onclick: move |_| {
+                        let mut d = draft.write();
+                        d.list.remove(idx);
+                        d.dirty = true;
+                        d.reordered = false;
+                        drop(d);
+                        nav.go_back();
+                    },
+                    "Xóa hoạt động"
+                }
+                if let Some(msg) = error() {
+                    p { class: "form-error", role: "alert", "{msg}" }
+                }
+            }
+        }
+    }
+}
+
+/// S6-11: new activity with its first micro-step, inserted by start time (S6-17).
+#[component]
+pub fn ActivityNew() -> Element {
+    let mut draft = use_draft();
+    let nav = navigator();
+    let token = token();
+    let current = draft.peek().period.unwrap_or(Period::Morning);
+    let mut period = use_signal(|| current);
+    let mut name = use_signal(String::new);
+    let mut start = use_signal(|| draft.peek().list.last().map_or("07:00".into(), |a| a.start_time.clone()));
+    let mut icon = use_signal(|| "daily".to_string());
+    let mut note = use_signal(String::new);
+    let mut step_title = use_signal(String::new);
+    let mut step_desc = use_signal(String::new);
+    let mut step_secs = use_signal(|| 60u32);
+    let mut error = use_signal(|| None::<String>);
+    let mut busy = use_signal(|| false);
+
+    let add = move |_| {
+        let token = token.clone();
+        async move {
+            if name().trim().is_empty() || step_title().trim().is_empty() {
+                error.set(Some("Bạn nhập tên hoạt động và tên bước 1 nhé.".into()));
+                return;
+            }
+            let activity = shared::Activity {
+                name: name().trim().into(),
+                start_time: start(),
+                icon: icon(),
+                note: note().trim().into(),
+                steps: vec![shared::Step { title: step_title().trim().into(), description: step_desc().trim().into(), duration_secs: step_secs() }],
+            };
+            if period() == current {
+                let mut d = draft.write();
+                let at = schedule::insert_index(&d.list, &activity.start_time);
+                d.list.insert(at, activity);
+                d.dirty = true;
+                d.reordered = false;
+                drop(d);
+                nav.go_back();
+                return;
+            }
+            // Another period isn't loaded in the draft: add it there on the server right away.
+            busy.set(true);
+            let res: Result<(), ApiError> = async {
+                let mut target = api::get_routine(&token, period()).await?;
+                let at = schedule::insert_index(&target, &activity.start_time);
+                target.insert(at, activity);
+                api::put_routine(&token, period(), &target).await.map(|_| ())
+            }
+            .await;
+            busy.set(false);
+            match res {
+                Ok(()) => nav.go_back(),
+                Err(e) => error.set(Some(e.message)),
+            }
+        }
+    };
+
+    let icon_label = ACTIVITY_ICONS.iter().find(|(k, _)| *k == icon()).map_or("Sinh hoạt", |(_, l)| l);
+
+    rsx! {
+        ParentShell { title: "Thời gian biểu", subtitle: SUBTITLE, tab: 0,
+            action: rsx! {
+                button { class: "btn-primary block", disabled: busy(), onclick: add,
+                    if busy() { "Đang lưu..." } else { "Thêm hoạt động" }
+                }
+            },
+            section { class: "form",
+                h2 { "Thêm hoạt động mới" }
+                label { class: "form-field",
+                    span { "Tên hoạt động" }
+                    input { class: "box", value: "{name}", maxlength: "60", placeholder: "Ví dụ: Uống nước",
+                        oninput: move |e| name.set(e.value()) }
+                }
+                div { class: "form-row",
+                    label { class: "form-field",
+                        span { "Buổi" }
+                        select { class: "box",
+                            onchange: move |e| {
+                                if let Some(p) = Period::ALL.into_iter().find(|p| p.as_str() == e.value()) {
+                                    period.set(p);
+                                }
+                            },
+                            for p in Period::ALL {
+                                option { value: "{p.as_str()}", selected: p == period(), "{p.label()}" }
+                            }
+                        }
+                    }
+                    label { class: "form-field",
+                        span { "Giờ bắt đầu" }
+                        input { class: "box", r#type: "time", value: "{start}", onchange: move |e| start.set(e.value()) }
+                    }
+                }
+                label { class: "box icon-pick",
+                    Icon { src: activity_icon(&icon()) }
+                    span { "Biểu tượng · {icon_label}" }
+                    select { "aria-label": "Chọn biểu tượng", onchange: move |e| icon.set(e.value()),
+                        for (key, label) in ACTIVITY_ICONS {
+                            option { value: "{key}", selected: key == icon(), "{label}" }
+                        }
+                    }
+                }
+                label { class: "form-field",
+                    span { "Hướng dẫn thêm (không bắt buộc)" }
+                    input { class: "box", value: "{note}", maxlength: "200", placeholder: "Ví dụ: Uống từng ngụm nhỏ cùng Pobi.",
+                        oninput: move |e| note.set(e.value()) }
+                }
+                div { class: "step-card",
+                    div { class: "step-title",
+                        span { class: "step-no", "01" }
+                        input { value: "{step_title}", maxlength: "80", placeholder: "Bước 1, ví dụ: Uống một cốc nước", "aria-label": "Tên bước 1",
+                            oninput: move |e| step_title.set(e.value()) }
+                    }
+                    label { class: "duration-pill",
+                        "Thời lượng: {duration_label(step_secs())} · Chạm để sửa"
+                        select { "aria-label": "Thời lượng bước 1",
+                            onchange: move |e| {
+                                if let Ok(v) = e.value().parse() {
+                                    step_secs.set(v);
+                                }
+                            },
+                            for d in DURATIONS {
+                                option { value: "{d}", selected: d == step_secs(), "{duration_label(d)}" }
+                            }
+                        }
+                    }
+                    input { class: "step-desc", value: "{step_desc}", maxlength: "200", placeholder: "Mô tả: Cầm cốc bằng hai tay.",
+                        "aria-label": "Mô tả bước 1", oninput: move |e| step_desc.set(e.value()) }
+                }
                 if let Some(msg) = error() {
                     p { class: "form-error", role: "alert", "{msg}" }
                 }

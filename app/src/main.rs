@@ -31,6 +31,8 @@ pub enum Route {
     ParentGate {},
     #[route("/parent/schedule")]
     ParentSchedule {},
+    #[route("/parent/activity/new")]
+    ActivityNew {},
     #[route("/parent/activity/:id")]
     ActivityEdit { id: i64 },
     #[route("/parent/activity/:id/steps")]

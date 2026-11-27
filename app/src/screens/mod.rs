@@ -4,7 +4,7 @@ mod login;
 mod parent;
 pub use home::Home;
 pub use login::Login;
-pub use parent::{ActivityEdit, ActivitySteps, Draft, ParentGate, ParentSchedule};
+pub use parent::{ActivityEdit, ActivityNew, ActivitySteps, Draft, ParentGate, ParentSchedule};
 
 use crate::components::{Icon, ICON_BACK};
 use dioxus::prelude::*;

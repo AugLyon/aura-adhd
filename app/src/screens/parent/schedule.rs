@@ -17,6 +17,8 @@ pub struct Draft {
     pub period: Option<Period>,
     pub list: Vec<Activity>,
     pub dirty: bool,
+    /// Last unsaved change was a drag (S6-15 says "Đã đổi thứ tự").
+    pub reordered: bool,
     pub just_saved: bool,
 }
 
@@ -33,8 +35,27 @@ async fn ensure_loaded(mut draft: Signal<Draft>, token: String, period: Period) 
         return Ok(());
     }
     let list = api::get_routine(&token, period).await?;
-    draft.set(Draft { token, period: Some(period), list, dirty: false, just_saved: false });
+    draft.set(Draft { token, period: Some(period), list, ..Draft::default() });
     Ok(())
+}
+
+/// Moves item `from` to index `to`, shifting the others.
+pub fn reorder<T>(list: &mut Vec<T>, from: usize, to: usize) {
+    let item = list.remove(from);
+    list.insert(to.min(list.len()), item);
+}
+
+// shortcut: assumes every row is 60px + 8px gap (as in the design); measure rows if names start wrapping
+const ROW_PX: f64 = 68.0;
+
+/// Index a dragged row lands on after moving `dy` pixels.
+pub fn drop_index(from: usize, dy: f64, len: usize) -> usize {
+    ((from as f64 + (dy / ROW_PX).round()).max(0.0) as usize).min(len.saturating_sub(1))
+}
+
+/// Where a new activity goes: before the first one that starts later.
+pub fn insert_index(list: &[Activity], start_time: &str) -> usize {
+    list.iter().position(|a| a.start_time.as_str() > start_time).unwrap_or(list.len())
 }
 
 pub async fn save(mut draft: Signal<Draft>) -> Result<(), ApiError> {
@@ -44,6 +65,7 @@ pub async fn save(mut draft: Signal<Draft>) -> Result<(), ApiError> {
     let mut w = draft.write();
     w.list = list;
     w.dirty = false;
+    w.reordered = false;
     w.just_saved = true;
     Ok(())
 }
@@ -57,7 +79,8 @@ pub fn ParentSchedule() -> Element {
     let mut error = use_signal(|| None::<String>);
     let mut busy = use_signal(|| false);
 
-    let loading = use_resource(move || {
+    let my_token = token.clone();
+    use_resource(move || {
         let token = token.clone();
         let p = period();
         async move {
@@ -74,6 +97,35 @@ pub fn ParentSchedule() -> Element {
         if let Err(e) = res {
             error.set(Some(e.message));
         }
+    };
+
+    // Row being dragged: (index, pointer y at start, current offset).
+    let mut drag = use_signal(|| None::<(usize, f64, f64)>);
+    let mut move_row = move |from: usize, to: usize| {
+        let mut d = draft.write();
+        let to = to.min(d.list.len().saturating_sub(1));
+        if from != to {
+            reorder(&mut d.list, from, to);
+            d.dirty = true;
+            d.reordered = true;
+        }
+    };
+    let drop_row = move |_| {
+        if let Some((i, _, dy)) = drag.take() {
+            let len = draft.peek().list.len();
+            move_row(i, drop_index(i, dy, len));
+        }
+    };
+    let discard = move |_| {
+        let token = draft.peek().token.clone();
+        let p = period();
+        error.set(None);
+        spawn(async move {
+            draft.write().token.clear(); // forces a reload from the server
+            if let Err(e) = ensure_loaded(draft, token, p).await {
+                error.set(Some(e.message));
+            }
+        });
     };
 
     let d = draft();
@@ -93,7 +145,8 @@ pub fn ParentSchedule() -> Element {
         };
     }
 
-    let shown = d.period == Some(period()) && loading.finished();
+    // The draft is the source of truth; the resource can finish before this render subscribes to it.
+    let shown = d.token == my_token && d.period == Some(period());
     rsx! {
         ParentShell { title: "Thời gian biểu", subtitle: SUBTITLE, tab: 0,
             action: rsx! {
@@ -124,11 +177,38 @@ pub fn ParentSchedule() -> Element {
             }
             if shown {
                 div { class: "list-summary",
-                    span { if d.dirty { "{d.list.len()} hoạt động · Chưa lưu" } else { "{d.list.len()} hoạt động · {period().label()}" } }
+                    span {
+                        if d.dirty && d.reordered { "Đã đổi thứ tự · Chưa lưu" }
+                        else if d.dirty { "{d.list.len()} hoạt động · Chưa lưu" }
+                        else { "{d.list.len()} hoạt động · {period().label()}" }
+                    }
+                    if d.dirty {
+                        button { class: "link small", onclick: discard, "Bỏ thay đổi" }
+                    } else {
+                        span { "Kéo để sắp xếp" }
+                    }
                 }
                 ul { class: "activity-list",
+                    onpointermove: move |e| {
+                        if let Some((i, y0, _)) = drag() {
+                            drag.set(Some((i, y0, e.client_coordinates().y - y0)));
+                        }
+                    },
+                    onpointerup: drop_row,
+                    onpointercancel: drop_row,
+                    onpointerleave: drop_row,
                     for (i, a) in d.list.iter().enumerate() {
-                        li { class: "activity-row", key: "{i}",
+                        li { class: if drag().is_some_and(|(j, ..)| j == i) { "activity-row dragging" } else { "activity-row" },
+                            key: "{i}",
+                            // Always set a value: an empty style leaves the old transform in place.
+                            style: match drag() { Some((j, _, dy)) if j == i => format!("transform: translateY({dy}px)"), _ => "transform: none".into() },
+                            span { class: "drag-handle", "aria-hidden": "true",
+                                onpointerdown: move |e| drag.set(Some((i, e.client_coordinates().y, 0.0))),
+                                Icon { src: ICON_REORDER, size: 20 }
+                            }
+                            // Screen readers can't drag: same move, as buttons.
+                            button { class: "sr-only", onclick: move |_| move_row(i, i.saturating_sub(1)), "Chuyển {a.name} lên trên" }
+                            button { class: "sr-only", onclick: move |_| move_row(i, i + 1), "Chuyển {a.name} xuống dưới" }
                             span { class: "activity-icon", Icon { src: activity_icon(&a.icon) } }
                             div { class: "activity-text",
                                 h3 { "{a.name}" }
@@ -141,6 +221,9 @@ pub fn ParentSchedule() -> Element {
                         }
                     }
                 }
+                button { class: "btn-outline block add-activity", onclick: move |_| { nav.push(Route::ActivityNew {}); },
+                    "+ Thêm hoạt động"
+                }
                 div { class: "note-card",
                     Icon { src: ICON_CHECKLIST, size: 20 }
                     p { "Đồng bộ từng bước và thời lượng với thời gian biểu của bé." }
@@ -149,5 +232,39 @@ pub fn ParentSchedule() -> Element {
                 p { "Đang tải..." }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reorder_moves_one_item() {
+        let mut v = vec!['a', 'b', 'c', 'd'];
+        reorder(&mut v, 2, 3); // Ăn sáng below Đi học (S6-15)
+        assert_eq!(v, ['a', 'b', 'd', 'c']);
+        reorder(&mut v, 3, 0);
+        assert_eq!(v, ['c', 'a', 'b', 'd']);
+        reorder(&mut v, 1, 99);
+        assert_eq!(v, ['c', 'b', 'd', 'a']);
+    }
+
+    #[test]
+    fn drop_index_rounds_and_clamps() {
+        assert_eq!(drop_index(2, 70.0, 4), 3);
+        assert_eq!(drop_index(2, 20.0, 4), 2);
+        assert_eq!(drop_index(1, -500.0, 4), 0);
+        assert_eq!(drop_index(1, 500.0, 4), 3);
+    }
+
+    #[test]
+    fn new_activity_goes_in_time_order() {
+        let at = |t: &str| Activity { start_time: t.into(), ..Activity::default() };
+        let list = [at("06:30"), at("06:40"), at("07:00"), at("07:30")];
+        assert_eq!(insert_index(&list, "07:15"), 3); // Uống nước (S6-17)
+        assert_eq!(insert_index(&list, "06:00"), 0);
+        assert_eq!(insert_index(&list, "21:00"), 4);
+        assert_eq!(insert_index(&list, "07:00"), 3); // same time: after the existing one
     }
 }

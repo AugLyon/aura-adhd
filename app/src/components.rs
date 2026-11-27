@@ -22,6 +22,8 @@ const ICON_CHECK_SQUARE: Asset = asset!("/assets/feather/check-square.svg");
 const ICON_RESTAURANT: Asset = asset!("/assets/ionicons/restaurant-outline.svg");
 const ICON_SUNRISE: Asset = asset!("/assets/feather/sunrise.svg");
 const ICON_MOON: Asset = asset!("/assets/ionicons/moon-outline.svg");
+const ICON_CLOCK: Asset = asset!("/assets/feather/clock.svg");
+pub const ICON_REORDER: Asset = asset!("/assets/ionicons/reorder-three-outline.svg");
 
 /// Image for an activity icon key (see `shared::ACTIVITY_ICONS`).
 pub fn activity_icon(key: &str) -> Asset {
@@ -31,7 +33,7 @@ pub fn activity_icon(key: &str) -> Asset {
         "meal" => ICON_RESTAURANT,
         "school" => ICON_SUNRISE,
         "sleep" => ICON_MOON,
-        _ => ICON_CHECKLIST,
+        _ => ICON_CLOCK,
     }
 }
 
