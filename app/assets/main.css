@@ -584,3 +584,33 @@ p { font-size: var(--p); color: var(--text-2); }
   background: var(--ivory-light);
   color: var(--primary);
 }
+
+/* Calm corner (S5) */
+.screen-body.calm { align-items: center; gap: 12px; text-align: center; }
+.screen-body.calm .kid-bar { align-self: stretch; text-align: left; }
+.calm-banner { width: 100%; padding: 16px; border-radius: 16px; background: var(--rose-light); color: var(--primary); font-size: 15px; font-weight: 600; }
+.calm-bear img { width: 104px; }
+.calm-bear p { margin-top: 6px; font-size: 15px; font-weight: 600; color: var(--primary); }
+.bubble-stage { display: grid; place-items: center; width: 192px; height: 192px; }
+.big-bubble {
+  width: 192px; height: 192px; border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #fff 0, var(--rose-light) 30%, var(--rose) 100%);
+  box-shadow: inset -8px -10px 24px rgba(116, 94, 84, .18);
+  transform: scale(var(--s, .5));
+  transition: transform .1s linear;
+}
+.big-bubble.pop { animation: pop .7s ease-out forwards; }
+@keyframes pop { 0% { transform: scale(1); opacity: 1; } 60% { transform: scale(1.25); opacity: .6; } 100% { transform: scale(1.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .big-bubble { transition: none; } .big-bubble.pop { animation: none; opacity: .3; } }
+.calm-panel { width: 100%; padding: 12px 16px; border-radius: 16px; background: var(--ivory-light); border: 1px solid var(--stone); }
+.calm-title { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--primary); }
+.calm-title h3 { font-size: 15px; font-weight: 700; color: var(--text); }
+.calm-bar { height: 10px; margin: 10px 0 8px; border-radius: 999px; background: var(--nude); overflow: hidden; }
+.calm-bar span { display: block; height: 100%; border-radius: 999px; background: var(--primary); transition: width .1s linear; }
+.calm-panel p { font-size: 13px; }
+.calm-steps h4 { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.calm-dots { display: flex; justify-content: center; gap: 24px; margin-top: 6px; }
+.dot-done { color: var(--primary); }
+.dot-todo { color: var(--stone); }
+.link.hold { touch-action: none; -webkit-touch-callout: none; }
+.calm-stars { font-weight: 700; color: var(--primary); }

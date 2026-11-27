@@ -43,3 +43,44 @@ pub async fn speak(text: &str) -> Spoken {
         Err(_) => Spoken { vietnamese_voice: true, started: false },
     }
 }
+
+/// Opens the microphone and streams its loudness: one number from 0 to 1 about every 100 ms,
+/// or -1 when the microphone can't be used (denied, missing). The JS stops once [`stop_mic`] runs.
+pub fn start_mic() -> document::Eval {
+    document::eval(
+        r#"window.__micStop = false;
+        let stream, ctx, timer;
+        const cleanup = () => {
+            clearInterval(timer);
+            if (stream) stream.getTracks().forEach(t => t.stop());
+            if (ctx) ctx.close();
+        };
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            if (window.__micStop) { cleanup(); return; }
+            ctx = new (window.AudioContext || window.webkitAudioContext)();
+            document.addEventListener('pointerdown', () => ctx.resume(), { once: true });
+            await ctx.resume();
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 1024;
+            ctx.createMediaStreamSource(stream).connect(analyser);
+            const buf = new Float32Array(analyser.fftSize);
+            timer = setInterval(() => {
+                if (window.__micStop) { cleanup(); return; }
+                analyser.getFloatTimeDomainData(buf);
+                let sum = 0;
+                for (const v of buf) sum += v * v;
+                dioxus.send(Math.min(1, Math.sqrt(sum / buf.length) * 6));
+            }, 100);
+            await new Promise(() => {});
+        } catch (e) {
+            cleanup();
+            dioxus.send(-1);
+        }"#,
+    )
+}
+
+/// Turns the microphone off (also when the screen is left before it finished starting).
+pub fn stop_mic() {
+    document::eval("window.__micStop = true");
+}

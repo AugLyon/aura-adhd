@@ -1,10 +1,12 @@
 #![allow(unused_braces)] // false positive from #[component] on one-line bodies
 mod aac;
+mod calm;
 mod home;
 mod login;
 mod parent;
 mod routine;
 pub use aac::Aac;
+pub use calm::Calm;
 pub use home::Home;
 pub use login::Login;
 pub use routine::Routine;
@@ -32,8 +34,6 @@ fn Placeholder(title: String, children: Element) -> Element {
     }
 }
 
-#[component]
-pub fn Calm() -> Element { rsx! { Placeholder { title: "Góc Bình Yên" } } }
 #[component]
 pub fn Stories() -> Element { rsx! { Placeholder { title: "Cảm xúc" } } }
 #[component]

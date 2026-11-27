@@ -4,3 +4,6 @@ name = "aura"
 [bundle]
 identifier = "com.aura.app"
 publisher = "AURA"
+
+[permissions]
+microphone = { description = "AURA dùng micro để bé thổi bóng trong Góc Bình Yên. Âm thanh không được ghi lại hay gửi đi." }
