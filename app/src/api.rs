@@ -1,6 +1,6 @@
 //! One function per server endpoint.
 use serde::de::DeserializeOwned;
-use shared::{ApiErrorBody, AuthResp, LoginReq, Profile, RegisterReq};
+use shared::{ApiErrorBody, AuthResp, LoginReq, PinReq, PinStatus, Profile, RegisterReq};
 use std::sync::LazyLock;
 use std::time::Duration;
 
@@ -33,7 +33,10 @@ async fn send<T: DeserializeOwned>(req: reqwest::RequestBuilder) -> Result<T, Ap
     let res = req.send().await.map_err(offline)?;
     let status = res.status();
     if status.is_success() {
-        return res.json().await.map_err(offline);
+        let bytes = res.bytes().await.map_err(offline)?;
+        // 204 No Content has an empty body; read it as `null` so `T = ()` works.
+        let body: &[u8] = if bytes.is_empty() { b"null" } else { &bytes };
+        return serde_json::from_slice(body).map_err(|_| ApiError { status: Some(status.as_u16()), message: "Dữ liệu từ máy chủ không hợp lệ".into() });
     }
     let message = res
         .json::<ApiErrorBody>()
@@ -53,6 +56,19 @@ pub async fn login(req: &LoginReq) -> Result<AuthResp, ApiError> {
 
 pub async fn me(token: &str) -> Result<Profile, ApiError> {
     send(CLIENT.get(format!("{BASE}/api/me")).bearer_auth(token)).await
+}
+
+pub async fn pin_status(token: &str) -> Result<PinStatus, ApiError> {
+    send(CLIENT.get(format!("{BASE}/api/parent/pin")).bearer_auth(token)).await
+}
+
+pub async fn set_pin(token: &str, pin: &str) -> Result<(), ApiError> {
+    let req = CLIENT.put(format!("{BASE}/api/parent/pin")).bearer_auth(token).json(&PinReq { pin: pin.into() });
+    send(req).await
+}
+
+pub async fn verify_pin(token: &str, pin: &str) -> Result<PinStatus, ApiError> {
+    send(CLIENT.post(format!("{BASE}/api/parent/verify-pin")).bearer_auth(token).json(&PinReq { pin: pin.into() })).await
 }
 
 pub async fn logout(token: &str) -> Result<(), ApiError> {

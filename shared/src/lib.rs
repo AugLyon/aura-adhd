@@ -34,3 +34,20 @@ pub struct AuthResp {
 pub struct ApiErrorBody {
     pub error: String,
 }
+
+/// Body of PUT /api/parent/pin and POST /api/parent/verify-pin. Exactly 4 digits.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PinReq {
+    pub pin: String,
+}
+
+/// Parent gate state, returned by GET /api/parent/pin and POST /api/parent/verify-pin.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PinStatus {
+    pub has_pin: bool,
+    /// True only in the response to a correct verify-pin.
+    pub unlocked: bool,
+    pub attempts_left: u8,
+    /// Seconds until the gate unlocks again; 0 when not locked.
+    pub locked_secs: u64,
+}

@@ -14,8 +14,12 @@ pub fn app(db: SqlitePool) -> Router {
         .route("/api/auth/login", post(login))
         .route("/api/auth/logout", post(logout))
         .route("/api/me", get(me))
+        .route("/api/parent/pin", get(pin::status).put(pin::set))
+        .route("/api/parent/verify-pin", post(pin::verify))
         .with_state(db)
 }
+
+mod pin;
 
 pub async fn migrate(db: &SqlitePool) -> Result<(), sqlx::migrate::MigrateError> {
     sqlx::migrate!().run(db).await
@@ -90,15 +94,7 @@ async fn register(State(db): State<SqlitePool>, Json(req): Json<RegisterReq>) ->
         return Err(bad_request("Tuổi của bé không hợp lệ"));
     }
 
-    let password = req.password;
-    let hash = tokio::task::spawn_blocking(move || {
-        Argon2::default()
-            .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng))
-            .map(|h| h.to_string())
-    })
-    .await
-    .expect("hash task panicked")
-    .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "Lỗi máy chủ"))?;
+    let hash = hash_secret(req.password).await?;
 
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO users (email, password_hash, child_name, child_age) VALUES (?, ?, ?, ?) RETURNING id",
@@ -129,14 +125,7 @@ async fn login(State(db): State<SqlitePool>, Json(req): Json<LoginReq>) -> Resul
     // shortcut: unknown email skips hashing, so response time hints whether an email exists; add a dummy verify if that matters
     let (id, hash, email, child_name, child_age) = row.ok_or(BAD_LOGIN)?;
 
-    let ok = tokio::task::spawn_blocking(move || {
-        PasswordHash::new(&hash)
-            .map(|h| Argon2::default().verify_password(req.password.as_bytes(), &h).is_ok())
-            .unwrap_or(false)
-    })
-    .await
-    .expect("verify task panicked");
-    if !ok {
+    if !verify_secret(req.password, hash).await {
         return Err(BAD_LOGIN);
     }
 
@@ -156,6 +145,28 @@ async fn me(State(db): State<SqlitePool>, user: AuthUser) -> Result<Json<Profile
             .fetch_one(&db)
             .await?;
     Ok(Json(Profile { email, child_name, child_age: child_age as u8 }))
+}
+
+/// Argon2id hash, on a blocking thread so it doesn't stall the server.
+async fn hash_secret(secret: String) -> Result<String, ApiError> {
+    tokio::task::spawn_blocking(move || {
+        Argon2::default()
+            .hash_password(secret.as_bytes(), &SaltString::generate(&mut OsRng))
+            .map(|h| h.to_string())
+    })
+    .await
+    .expect("hash task panicked")
+    .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "Lỗi máy chủ"))
+}
+
+async fn verify_secret(secret: String, hash: String) -> bool {
+    tokio::task::spawn_blocking(move || {
+        PasswordHash::new(&hash)
+            .map(|h| Argon2::default().verify_password(secret.as_bytes(), &h).is_ok())
+            .unwrap_or(false)
+    })
+    .await
+    .expect("verify task panicked")
 }
 
 // shortcut: sessions never expire; add an expiry column + check if tokens must time out

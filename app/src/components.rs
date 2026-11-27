@@ -11,6 +11,10 @@ pub const ICON_HAPPY: Asset = asset!("/assets/ionicons/happy-outline.svg");
 pub const ICON_SHIELD: Asset = asset!("/assets/ionicons/shield-outline.svg");
 pub const ICON_SETTINGS: Asset = asset!("/assets/ionicons/settings-outline.svg");
 pub const ICON_BACK: Asset = asset!("/assets/ionicons/chevron-back-outline.svg");
+pub const ICON_BACKSPACE: Asset = asset!("/assets/ionicons/backspace-outline.svg");
+pub const ICON_INFO: Asset = asset!("/assets/ionicons/information-circle-outline.svg");
+pub const ICON_LOCK_CLOSED: Asset = asset!("/assets/ionicons/lock-closed-outline.svg");
+pub const ICON_TIMER: Asset = asset!("/assets/ionicons/timer-outline.svg");
 pub const ICON_MAIL: Asset = asset!("/assets/feather/mail.svg");
 pub const ICON_LOCK: Asset = asset!("/assets/feather/lock.svg");
 pub const ICON_EYE: Asset = asset!("/assets/feather/eye.svg");
@@ -95,5 +99,65 @@ pub fn NavBar() -> Element {
                 }
             }
         }
+    }
+}
+
+pub const PIN_LEN: usize = 4;
+
+/// Keypad input: `Some(d)` adds a digit, `None` deletes the last one.
+pub fn pin_press(pin: &str, key: Option<char>) -> String {
+    let mut pin = pin.to_string();
+    match key {
+        Some(d) if pin.len() < PIN_LEN => pin.push(d),
+        Some(_) => {}
+        None => {
+            pin.pop();
+        }
+    }
+    pin
+}
+
+/// Four PIN dots, filled up to `filled`.
+#[component]
+pub fn PinDots(filled: usize) -> Element {
+    rsx! {
+        div { class: "pin-dots", role: "img", "aria-label": "Đã nhập {filled}/{PIN_LEN} số",
+            for i in 0..PIN_LEN {
+                span { class: if i < filled { "dot on" } else { "dot" } }
+            }
+        }
+    }
+}
+
+/// 3×4 number pad: 1–9, blank, 0, delete.
+#[component]
+pub fn PinPad(disabled: bool, onkey: EventHandler<Option<char>>) -> Element {
+    rsx! {
+        div { class: "pin-pad",
+            for d in ['1', '2', '3', '4', '5', '6', '7', '8', '9'] {
+                button { class: "key", disabled, onclick: move |_| onkey.call(Some(d)), "{d}" }
+            }
+            span {}
+            button { class: "key", disabled, onclick: move |_| onkey.call(Some('0')), "0" }
+            button { class: "key del", disabled, "aria-label": "Xóa chữ số", onclick: move |_| onkey.call(None),
+                Icon { src: ICON_BACKSPACE }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pin_press;
+
+    #[test]
+    fn pin_press_caps_at_four_and_deletes() {
+        let mut pin = String::new();
+        for d in "123456".chars() {
+            pin = pin_press(&pin, Some(d));
+        }
+        assert_eq!(pin, "1234");
+        assert_eq!(pin_press(&pin, None), "123");
+        assert_eq!(pin_press("", None), "");
     }
 }

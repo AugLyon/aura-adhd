@@ -1,8 +1,10 @@
 #![allow(unused_braces)] // false positive from #[component] on one-line bodies
 mod home;
 mod login;
+mod parent;
 pub use home::Home;
 pub use login::Login;
+pub use parent::ParentGate;
 
 use crate::components::{Icon, ICON_BACK};
 use dioxus::prelude::*;
@@ -37,17 +39,15 @@ pub fn StoryRead(id: i64) -> Element { rsx! { Placeholder { title: "Truyện #{i
 #[component]
 pub fn Routine() -> Element { rsx! { Placeholder { title: "Thời gian biểu" } } }
 #[component]
-pub fn ParentGate() -> Element {
+pub fn ParentSchedule() -> Element {
     let auth = crate::auth::use_auth();
-    // shortcut: logout sits here until the PIN-gated parent area exists (Step 5)
+    // shortcut: logout sits on the parent landing screen until a parent settings screen exists
     rsx! {
-        Placeholder { title: "Phụ huynh",
+        Placeholder { title: "Thời gian biểu",
             button { class: "btn-outline block", onclick: move |_| crate::auth::sign_out(auth), "Đăng xuất" }
         }
     }
 }
-#[component]
-pub fn ParentSchedule() -> Element { rsx! { Placeholder { title: "Thời gian biểu" } } }
 #[component]
 pub fn ActivityEdit(id: i64) -> Element { rsx! { Placeholder { title: "Sửa hoạt động #{id}" } } }
 #[component]
