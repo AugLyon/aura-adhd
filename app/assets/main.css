@@ -337,10 +337,11 @@ p { font-size: var(--p); color: var(--text-2); }
 .parent-tabs a.active { background: var(--ivory-light); color: var(--text); }
 .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 44px; border: 1px solid var(--stone); border-radius: 999px;
   background: none; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 600;
 }
-.chip.active { border-color: var(--rose); background: var(--rose-light); color: var(--primary); }
+.chip.active { border-color: var(--primary); background: var(--primary); color: var(--on-action); }
 .list-summary { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); }
 .activity-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .activity-row {
@@ -682,3 +683,46 @@ p { font-size: var(--p); color: var(--text-2); }
 .day-labels span { flex: 1; text-align: center; }
 .day-labels .today { font-weight: 700; color: var(--primary); }
 .part-head { display: flex; justify-content: space-between; align-items: center; }
+.chips.segmented { gap: 0; padding: 4px; border-radius: 16px; background: var(--rose-light); }
+.chips.segmented .chip { border: 0; border-radius: 12px; color: var(--text); }
+.chips.segmented .chip.active { background: var(--ivory-light); color: var(--text); box-shadow: 0 1px 2px rgba(59, 49, 43, .12); }
+.kid-tag.wide { align-self: stretch; padding: 12px; border-radius: 999px; font-size: 14px; }
+.note-card.reward h3 { font-size: 24px; }
+.step-now > p:first-child { letter-spacing: .04em; }
+
+/* Figma pass: emotion practice, shelf, reader */
+.book-btn { position: relative; border: 1px solid var(--stone); }
+.badge-count {
+  position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px;
+  display: grid; place-items: center; border-radius: 9px; background: #c0603f; color: #fff; font-size: 11px; font-weight: 700;
+}
+.spacer { flex: 1; }
+.screen-body.kid { min-height: 0; }
+.quiz-card.correct { background: var(--rose-light); border-color: var(--stone); }
+.quiz-card h3 { font-size: 15px; font-weight: 700; color: var(--text); }
+.quiz-situation { width: 100%; padding: 16px; border-radius: 16px; background: var(--ivory); }
+.quiz-situation img { width: 128px; }
+.choices { gap: 12px; }
+.choice { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 0 14px; text-align: left; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.choice-label { flex: 1; }
+.choice-check { color: var(--primary); font-size: 14px; }
+.stat-box { display: grid; grid-template-columns: 1fr 1fr; padding: 16px; border: 1px solid var(--stone); border-radius: var(--radius); background: var(--ivory-light); text-align: center; }
+.stat-box > div + div { border-left: 1px solid var(--stone); }
+.stat-box h2 { margin-top: 4px; font-size: 22px; }
+.story-photo { width: 100%; aspect-ratio: 1584 / 672; object-fit: cover; border-radius: 14px; }
+.story-page .story-photo { aspect-ratio: 1200 / 896; }
+.story-card h3 { margin-top: 10px; }
+.reward-photo { width: 100%; max-width: 320px; border-radius: 24px; }
+.reward-title { padding: 24px 16px; border-radius: var(--radius); background: var(--rose-light); font-size: 24px; line-height: 1.35; }
+.sound-card { align-self: stretch; padding: 12px 16px; border: 1px solid var(--nude); border-radius: 16px; background: var(--ivory-light); text-align: left; }
+.sound-card > p { margin-bottom: 8px; font-size: 12px; font-weight: 600; color: var(--text); }
+.sound-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sound-pills button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px;
+  border: 0; border-radius: 999px; background: var(--nude); color: var(--text); font: inherit; font-size: 12px;
+}
+.sound-pills button.active { background: var(--latte); color: var(--on-action); }
+.screen-body.calm.sparkle { background-image:
+  radial-gradient(circle, #e8b04f 0 2px, transparent 3px), radial-gradient(circle, #e8b04f 0 1.5px, transparent 2.5px);
+  background-size: 90px 110px, 140px 170px; background-position: 12px 30px, 60px 90px; }
+.cat-tab { display: inline-flex; align-items: center; gap: 6px; }

@@ -168,6 +168,7 @@ pub fn ParentSchedule() -> Element {
                                 period.set(p);
                             }
                         },
+                        Icon { src: period_icon(p), size: 18 }
                         "{p.label()}"
                     }
                 }

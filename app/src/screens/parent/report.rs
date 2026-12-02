@@ -2,16 +2,16 @@
 use super::shell::ParentShell;
 use crate::auth::{self, use_auth};
 use crate::components::*;
-use crate::api;
+use crate::{api, Route};
 use dioxus::prelude::*;
 use shared::{EventKind, WeeklyMetric, WeeklyReport};
 
-const SUBTITLE: &str = "Theo dõi hoạt động của bé trong 7 ngày gần nhất.";
+const SUBTITLE: &str = "Cùng nhìn lại các hoạt động của bé.";
 
 /// Card title, and how a count reads ("3 truyện").
 fn describe(kind: EventKind) -> (&'static str, &'static str) {
     match kind {
-        EventKind::EmotionDone => ("Luyện cảm xúc", "vòng"),
+        EventKind::EmotionDone => ("Emotion Gym", "vòng"),
         EventKind::StoryRead => ("Truyện xã hội", "truyện"),
         EventKind::RoutineActivityDone => ("Thời gian biểu", "hoạt động"),
         EventKind::CalmDone => ("Góc Bình Yên", "lần"),
@@ -46,7 +46,7 @@ fn MetricCard(metric: WeeklyMetric, labels: [String; 7]) -> Element {
             h3 { "{title}" }
             if metric.total == 0 {
                 div { class: "chart empty", span { "Không có giá trị" } }
-                p { "Chưa có" }
+                p { "Chưa có dữ liệu" }
             } else {
                 div { class: "chart", role: "img", "aria-label": "{title}: {metric.total} {unit} trong 7 ngày",
                     for (i, n) in metric.per_day.into_iter().enumerate() {
@@ -72,11 +72,9 @@ pub fn ParentReport() -> Element {
     let token = auth::session(auth).map(|s| s.token).unwrap_or_default();
     let mut report = use_signal(|| None::<WeeklyReport>);
     let mut error = use_signal(|| None::<String>);
-    let mut reload = use_signal(|| 0u32);
 
     use_resource(move || {
         let t = token.clone();
-        let _ = reload();
         async move {
             let tz = document::eval("return -new Date().getTimezoneOffset()").await.ok().and_then(|v| v.as_i64()).unwrap_or(0);
             match api::weekly_report(&t, tz).await {
@@ -91,17 +89,17 @@ pub fn ParentReport() -> Element {
 
     rsx! {
         ParentShell { title: "Báo cáo tuần", subtitle: SUBTITLE, tab: 2,
-            action: rsx! { button { class: "btn-primary block", onclick: move |_| reload += 1, "Làm mới" } },
+            action: rsx! { button { class: "btn-outline block", onclick: move |_| { navigator().replace(Route::Home {}); }, "Quay lại với bé" } },
             if let Some(msg) = error() {
                 p { class: "form-error", role: "alert", "{msg}" }
             }
             match report() {
                 None => rsx! { if error().is_none() { p { "Đang tải..." } } },
                 Some(r) => rsx! {
-                    div { class: "range", Icon { src: ICON_CALENDAR, size: 20 } "Từ {r.from} đến {r.to}" }
+                    div { class: "range", Icon { src: ICON_CALENDAR, size: 20 } "Tuần này · {r.from} – {r.to}" }
                     div { class: "note-card",
                         Icon { src: ICON_CHART, size: 28 }
-                        p { if r.enough_data { "Báo cáo 7 ngày gần nhất" } else { "Chưa đủ dữ liệu để đưa ra nhận xét" } }
+                        p { if r.enough_data { "Đã tổng hợp từ 7 ngày gần nhất." } else { "Chưa có đủ dữ liệu để tổng hợp báo cáo." } }
                     }
                     div { class: "metrics",
                         for m in r.metrics.clone() {
@@ -109,7 +107,7 @@ pub fn ParentReport() -> Element {
                         }
                     }
                     section { class: "story-part",
-                        h3 { "Nhận xét tuần này" }
+                        h3 { "Nhận xét hoạt động" }
                         p { "{summary(&r)}" }
                     }
                 },

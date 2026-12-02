@@ -16,7 +16,7 @@ async fn new_account_has_one_approved_sample_story() {
     let app = setup().await;
     let token = register(&app).await;
     let (_, list) = call(&app, "GET", "/api/stories", Some(&token), None).await;
-    assert_eq!(title_list(&list), ["Đi khám bác sĩ"]);
+    assert_eq!(title_list(&list), ["Đi cắt tóc cùng mẹ"]);
     assert_eq!((list[0]["status"].as_str(), list[0]["pages"].as_u64(), list[0]["read"].as_bool()), (Some("approved"), Some(4), Some(false)));
 }
 
@@ -33,9 +33,9 @@ async fn draft_edit_approve_flow_and_the_child_only_sees_approved() {
 
     // The child's shelf (approved only) doesn't show the draft; the parent's list does.
     let (_, kid) = call(&app, "GET", "/api/stories?status=approved", Some(&token), None).await;
-    assert_eq!(title_list(&kid), ["Đi khám bác sĩ"]);
+    assert_eq!(title_list(&kid), ["Đi cắt tóc cùng mẹ"]);
     let (_, all) = call(&app, "GET", "/api/stories", Some(&token), None).await;
-    assert_eq!(title_list(&all), ["Đi khám bác sĩ", "Chia sẻ đồ chơi"]);
+    assert_eq!(title_list(&all), ["Đi cắt tóc cùng mẹ", "Chia sẻ đồ chơi"]);
 
     // Edit the draft.
     let mut edited = story.clone();
@@ -49,7 +49,7 @@ async fn draft_edit_approve_flow_and_the_child_only_sees_approved() {
     let (s, approved) = call(&app, "POST", &format!("/api/stories/{id}/approve"), Some(&token), None).await;
     assert_eq!((s, approved["status"].as_str()), (StatusCode::OK, Some("approved")));
     let (_, kid) = call(&app, "GET", "/api/stories?status=approved", Some(&token), None).await;
-    assert_eq!(title_list(&kid), ["Đi khám bác sĩ", "Mình cùng chia sẻ"]);
+    assert_eq!(title_list(&kid), ["Đi cắt tóc cùng mẹ", "Mình cùng chia sẻ"]);
     assert_eq!(call(&app, "PUT", &format!("/api/stories/{id}"), Some(&token), Some(saved)).await.0, StatusCode::CONFLICT);
     assert_eq!(call(&app, "DELETE", &format!("/api/stories/{id}"), Some(&token), None).await.0, StatusCode::CONFLICT);
 }
@@ -116,6 +116,6 @@ async fn stories_are_private_to_each_family() {
     assert_eq!(call(&app, "POST", &format!("{url}/approve"), Some(other_token), None).await.0, StatusCode::NOT_FOUND);
     assert_eq!(call(&app, "DELETE", &url, Some(other_token), None).await.0, StatusCode::NOT_FOUND);
     let (_, list) = call(&app, "GET", "/api/stories", Some(other_token), None).await;
-    assert_eq!(title_list(&list), ["Đi khám bác sĩ"]);
+    assert_eq!(title_list(&list), ["Đi cắt tóc cùng mẹ"]);
     assert_eq!(call(&app, "GET", "/api/stories", None, None).await.0, StatusCode::UNAUTHORIZED);
 }

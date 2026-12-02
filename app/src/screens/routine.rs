@@ -1,7 +1,7 @@
 //! Child's routine (S4-01 overview, S4-02 / S6-21 step with honey timer, S4-03 between steps, S4-04 done).
 use crate::auth::{self, use_auth};
 use crate::components::*;
-use crate::{api, Route};
+use crate::api;
 use dioxus::prelude::*;
 use shared::{format_duration, Activity, EventKind, Period};
 use std::collections::HashSet;
@@ -41,7 +41,7 @@ pub fn Routine() -> Element {
     let mut done: DoneToday = use_context();
     let session = auth::session(auth);
     let token = session.as_ref().map(|s| s.token.clone()).unwrap_or_default();
-    let child = session.map(|s| s.profile.child_name).unwrap_or_default();
+    let child = session.map(|s| s.profile.child_name).unwrap_or_default(); // used by the done screen
 
     let mut period = use_signal(|| Period::Morning);
     let mut list = use_signal(Vec::<Activity>::new);
@@ -127,11 +127,17 @@ pub fn Routine() -> Element {
         }
     });
 
-    let title = match period() {
+    let heading = match period() {
         Period::Morning => "Buổi sáng của bé",
         Period::Noon => "Buổi trưa của bé",
         Period::Evening => "Buổi tối của bé",
     };
+    let title = match mode() {
+        Mode::Step { act, .. } => list.read().get(act).map(|a| a.name.to_uppercase()),
+        Mode::Between { act, .. } => list.read().get(act).map(|a| a.name.clone()),
+        _ => None,
+    }
+    .unwrap_or_else(|| "Thời khóa biểu của bé".into());
     let header = rsx! {
         header { class: "kid-bar",
             button { class: "back-btn", "aria-label": "Quay lại",
@@ -151,10 +157,10 @@ pub fn Routine() -> Element {
             let left = items.len() - items.iter().filter(|a| d.contains(&done_key(period(), a))).count();
             rsx! {
                 section { class: "kid-hello",
-                    h1 { "Chào {child}!" }
-                    p { if left == 0 { "Bé đã làm xong hết rồi. Giỏi quá!" } else { "Hôm nay còn {left} việc nhỏ. Mình làm từng việc nhé." } }
+                    h1 { "{heading}" }
+                    p { if left == 0 { "Bé đã làm xong hết rồi. Giỏi quá!" } else { "Mình cùng làm từng việc một nhé." } }
                 }
-                div { class: "chips", role: "tablist",
+                div { class: "chips segmented", role: "tablist",
                     for p in Period::ALL {
                         button { class: if p == period() { "chip active" } else { "chip" }, role: "tab",
                             onclick: move |_| period.set(p), "{p.label()}" }
@@ -168,26 +174,26 @@ pub fn Routine() -> Element {
                         if d.contains(&done_key(period(), a)) {
                             li { class: "kid-item done", key: "{i}",
                                 span { class: "activity-icon", Icon { src: ICON_DONE, size: 24 } }
-                                div { class: "activity-text", h3 { "{a.name}" } p { "Đã xong" } }
+                                div { class: "activity-text", h3 { "{i + 1}. {a.name}" } p { "Bé đã làm xong rồi" } }
                                 span { class: "kid-tag", "Xong" }
                             }
                         } else if Some(i) == current {
                             li { class: "kid-item current", key: "{i}",
                                 div { class: "kid-item-row",
                                     span { class: "activity-icon", Icon { src: activity_icon(&a.icon), size: 28 } }
-                                    div { class: "activity-text", h3 { "{a.name}" } p { "{a.summary()}" } }
+                                    div { class: "activity-text", h3 { "{i + 1}. {a.name}" } p { "Đang tới lượt · {a.steps.len()} bước" } }
                                 }
                                 button { class: "btn-primary block", onclick: move |_| start_step(i, 0), "Bắt đầu" }
                             }
                         } else {
                             li { class: "kid-item", key: "{i}",
                                 span { class: "activity-icon", Icon { src: activity_icon(&a.icon), size: 28 } }
-                                div { class: "activity-text", h3 { "{a.name}" } p { "{a.start_time}" } }
+                                div { class: "activity-text", h3 { "{i + 1}. {a.name}" } p { "Sắp tới" } }
                             }
                         }
                     }
                 }
-                p { class: "kid-foot", "Pobi luôn ở đây cùng bé." }
+                p { class: "kid-foot", "Mỗi bước nhỏ, bé thêm tự lập." }
             }
         }
         Mode::Step { act, step, left } => {
@@ -202,12 +208,12 @@ pub fn Routine() -> Element {
                     img { src: POBI_HAPPY, alt: "" }
                     div {
                         Icon { src: ICON_DONE, size: 24 }
-                        h2 { "Giỏi quá!" }
-                        p { "Bé đã xong bước {next}." }
+                        h2 { "XONG BƯỚC {next}!" }
+                        p { "Bé làm rất cẩn thận." }
                     }
                 }
                 div { class: "step-now",
-                    p { "Bước tiếp theo · {next + 1}/{a.steps.len()}" }
+                    p { "TIẾP THEO · BƯỚC {next + 1}" }
                     h1 { "{s.title}" }
                     if !s.description.is_empty() {
                         p { "{s.description}" }
@@ -215,32 +221,35 @@ pub fn Routine() -> Element {
                 }
                 section { class: "timer-card",
                     LiquidTimer { level: 1.0 }
+                    h3 { "Bình đã đầy lại" }
+                    p { "Vừa đủ cho bước {s.title.to_lowercase()}." }
                     if s.duration_secs > 0 {
-                        h3 { "{format_duration(s.duration_secs)}" }
-                        p { "Mật ong sẽ chảy trong {format_duration(s.duration_secs)}." }
+                        span { class: "kid-tag", "{format_duration(s.duration_secs)} · Chưa bắt đầu" }
                     } else {
-                        h3 { "Không hẹn giờ" }
+                        span { class: "kid-tag", "Không hẹn giờ" }
                     }
                 }
+                p { class: "kid-foot", "Sẵn sàng rồi mình mới bắt đầu nhé." }
             }
         }
         Mode::Done { act } => {
             let name = items.get(act).map(|a| a.name.to_lowercase()).unwrap_or_default();
+            let steps = items.get(act).map_or(0, |a| a.steps.len());
             rsx! {
                 section { class: "done-hero",
                     div { class: "done-pobi",
                         img { src: POBI_HAPPY, alt: "" }
                         span { class: "badge", Icon { src: ICON_DONE, size: 24 } }
                     }
-                    span { class: "kid-tag", "Huy hiệu tự lập" }
-                    h1 { "Bé đã {name} xong!" }
-                    p { "Pobi tự hào về bé lắm. Mình nghỉ một chút rồi làm việc tiếp theo nhé." }
+                    span { class: "kid-tag wide", "Bé giỏi tự lập" }
+                    h1 { "Bé {child} đã {name} xong!" }
+                    p { "Pobi khen bé đã làm xong cả {steps} bước {name}." }
                 }
-                div { class: "note-card",
+                div { class: "note-card reward",
                     Icon { src: ICON_STAR, size: 28 }
                     div {
-                        h3 { "+1 sao" }
-                        p { "Bé đang có {stars()} sao. Cùng Pobi sưu tầm thêm nhé!" }
+                        p { "Thưởng tự lập" }
+                        h3 { "+1 Sao" }
                     }
                 }
             }
@@ -253,10 +262,16 @@ pub fn Routine() -> Element {
         Mode::Between { act, next } => rsx! {
             button { class: "btn-primary block", onclick: move |_| start_step(act, next), "Bắt đầu bước {next + 1}" }
         },
-        Mode::Done { .. } => rsx! {
-            button { class: "btn-primary block", onclick: move |_| mode.set(Mode::Overview), "Về thời gian biểu" }
-            button { class: "btn-outline block", onclick: move |_| { nav.push(Route::Home {}); }, "Về trang chính" }
-        },
+        Mode::Done { .. } => {
+            let next = first_pending(period(), &items, &done.read()).map(|i| items[i].name.clone());
+            let has_next = next.is_some();
+            rsx! {
+                if let Some(n) = next {
+                    button { class: "btn-primary block", onclick: move |_| mode.set(Mode::Overview), "Tiếp tục: {n}" }
+                }
+                button { class: if has_next { "btn-outline block" } else { "btn-primary block" }, onclick: move |_| mode.set(Mode::Overview), "Quay lại lịch trình" }
+            }
+        }
     };
 
     rsx! {
@@ -274,7 +289,7 @@ fn StepCard(activity: Activity, step: usize, left: u32) -> Element {
     let s = &a.steps[step];
     rsx! {
         div { class: "step-now",
-            p { "Bước {step + 1}/{a.steps.len()} · {a.name}" }
+            p { "BƯỚC {step + 1} · ĐANG LÀM" }
             h1 { "{s.title}" }
         }
         section { class: "timer-card",
@@ -282,16 +297,12 @@ fn StepCard(activity: Activity, step: usize, left: u32) -> Element {
                 LiquidTimer { level: jar_level(left, s.duration_secs) }
                 img { class: "timer-pobi", src: POBI_SPEAKING, alt: "" }
             }
+            h3 { if !a.note.is_empty() { "{a.note}" } else if !s.description.is_empty() { "{s.description}" } else { "Bé làm từ từ nhé" } }
             if s.duration_secs > 0 {
-                h3 { role: "timer", "Còn {mmss(left as u64)}" }
-                p { "Mật ong chảy hết là xong bước này." }
-                span { class: "kid-tag", "Bước {step + 1} · {format_duration(s.duration_secs)}" }
+                p { "Mật ong rút chậm, bé cứ thong thả." }
+                span { class: "kid-tag", role: "timer", "Bước {step + 1} · {format_duration(s.duration_secs)} · còn {mmss(left as u64)}" }
             } else {
-                h3 { "Bé làm từ từ nhé" }
                 p { "Làm xong thì gạt nút bên dưới." }
-            }
-            if !s.description.is_empty() {
-                p { "{s.description}" }
             }
         }
         StepList { activity: a.clone(), current: step }
@@ -338,7 +349,7 @@ pub fn ActivityPreview(id: i64, step: usize) -> Element {
 fn StepList(activity: Activity, current: usize) -> Element {
     rsx! {
         section { class: "kid-steps",
-            h3 { "Các bước của bé" }
+            h3 { "{activity.steps.len()} bước {activity.name.to_lowercase()}" }
             ol {
                 for (i, s) in activity.steps.iter().enumerate() {
                     li { class: if i == current { "now" } else if i < current { "done" } else { "" }, key: "{i}",
@@ -349,7 +360,7 @@ fn StepList(activity: Activity, current: usize) -> Element {
                         }
                         div {
                             h4 { "{s.title}" }
-                            p { if s.duration_secs > 0 { "{format_duration(s.duration_secs)}" } else { "Không hẹn giờ" } }
+                            p { if i < current { "Xong" } else if i == current { "Đang làm" } else { "Sắp tới" } }
                         }
                     }
                 }

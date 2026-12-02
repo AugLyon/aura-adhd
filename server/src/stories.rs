@@ -181,7 +181,7 @@ async fn insert(db: &SqlitePool, user_id: i64, topic: &str, context: &str, statu
 
 /// Sample story from the design's theme, already approved, so a new child's shelf isn't empty.
 pub async fn seed(db: &SqlitePool, user_id: i64) -> Result<(), ApiError> {
-    insert(db, user_id, "Đi khám bác sĩ", "Hôm nay bé cùng bố mẹ đến phòng khám.", StoryStatus::Approved).await?;
+    insert(db, user_id, "Đi cắt tóc cùng mẹ", "Mẹ và con cùng đến tiệm cắt tóc. Chú thợ cắt tóc rất hiền.", StoryStatus::Approved).await?;
     Ok(())
 }
 

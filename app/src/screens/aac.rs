@@ -178,7 +178,7 @@ pub fn Aac() -> Element {
                         }
                         button { class: "btn-primary speak", disabled: count == 0, onclick: speak,
                             Icon { src: ICON_VOLUME, size: 24 }
-                            "Đọc to"
+                            "Đọc to câu"
                         }
                     }
                 }
@@ -192,7 +192,9 @@ pub fn Aac() -> Element {
                 div { class: "cat-tabs", role: "tablist",
                     for c in AacCategory::TABS {
                         button { class: if c == tab() { "cat-tab active" } else { "cat-tab" }, role: "tab",
-                            onclick: move |_| tab.set(c), "{c.label()}" }
+                            onclick: move |_| tab.set(c),
+                            Icon { src: card_icon(match c { AacCategory::Needs => "hand-left", AacCategory::Emotions => "happy", AacCategory::Food => "cafe", AacCategory::Activities => "walk", _ => "football" }), size: 18 }
+                            "{c.label()}" }
                     }
                 }
                 div { class: "aac-grid",

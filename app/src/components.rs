@@ -49,6 +49,15 @@ const ICON_CHECK_SQUARE: Asset = asset!("/assets/feather/check-square.svg");
 const ICON_RESTAURANT: Asset = asset!("/assets/ionicons/restaurant-outline.svg");
 const ICON_SUNRISE: Asset = asset!("/assets/feather/sunrise.svg");
 const ICON_MOON: Asset = asset!("/assets/ionicons/moon-outline.svg");
+const ICON_SUN: Asset = asset!("/assets/feather/sun.svg");
+
+pub fn period_icon(p: shared::Period) -> Asset {
+    match p {
+        shared::Period::Morning => ICON_SUNRISE,
+        shared::Period::Noon => ICON_SUN,
+        shared::Period::Evening => ICON_MOON,
+    }
+}
 const ICON_CLOCK: Asset = asset!("/assets/feather/clock.svg");
 pub const ICON_REORDER: Asset = asset!("/assets/ionicons/reorder-three-outline.svg");
 
@@ -238,7 +247,16 @@ pub fn PinPad(disabled: bool, onkey: EventHandler<Option<char>>) -> Element {
 
 #[cfg(test)]
 mod tests {
-    use super::{mmss, pin_press};
+    #[test]
+    fn illustrations_follow_the_story_title() {
+        assert!(story_cover("Đi cắt tóc cùng mẹ").is_some());
+        assert!(story_cover("Đi khám răng").is_some());
+        assert!(story_cover("Chia sẻ đồ chơi").is_none());
+        assert!(story_page_art("Đi cắt tóc cùng mẹ", 3).is_some());
+        assert!(story_page_art("Đi cắt tóc cùng mẹ", 4).is_none());
+        assert!(story_page_art("Đi khám răng", 0).is_none());
+    }
+    use super::{mmss, pin_press, story_cover, story_page_art};
 
     #[test]
     fn mmss_formats_countdown() {

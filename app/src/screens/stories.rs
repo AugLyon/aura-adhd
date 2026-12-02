@@ -17,39 +17,49 @@ pub struct Question {
     pub options: [(&'static str, &'static str); 4],
     pub answer: usize,
     pub hint: &'static str,
+    /// Shown with "Chính xác rồi!".
+    pub reason: &'static str,
 }
+
+/// The four feelings every question offers, in the same order (S3-01).
+const FEELINGS: [(&str, &str); 4] = [("Vui vẻ", "happy"), ("Buồn bã", "sad"), ("Tức giận", "flame"), ("Lo lắng", "help")];
 
 // shortcut: fixed question set; move to the server if parents should add their own situations
 pub const QUESTIONS: [Question; 5] = [
     Question {
         situation: "Pobi được tặng một món quà bất ngờ.",
-        options: [("Vui", "happy"), ("Buồn", "sad"), ("Giận", "flame"), ("Sợ", "eye")],
+        options: FEELINGS,
         answer: 0,
         hint: "Pobi đang cười thật tươi và nhảy lên.",
+        reason: "Pobi vui vì có quà. Cảm ơn bé đã hiểu Pobi!",
     },
     Question {
-        situation: "Quả bóng bay của Pobi bay mất rồi.",
-        options: [("Vui", "happy"), ("Buồn", "sad"), ("Mệt", "battery-dead"), ("Sợ", "eye")],
+        situation: "Quả bóng bay của Pobi bị tuột mất rồi…",
+        options: FEELINGS,
         answer: 1,
         hint: "Mắt Pobi đang có nước. Pobi muốn khóc.",
+        reason: "Pobi buồn vì mất bóng. Cảm ơn bé đã hiểu Pobi!",
     },
     Question {
         situation: "Bạn lấy đồ chơi của Pobi mà không hỏi.",
-        options: [("Giận", "flame"), ("Vui", "happy"), ("Mệt", "battery-dead"), ("Buồn", "sad")],
-        answer: 0,
+        options: FEELINGS,
+        answer: 2,
         hint: "Pobi nhăn mặt và nắm chặt tay lại.",
+        reason: "Pobi giận vì bị lấy đồ chơi. Cảm ơn bé đã hiểu Pobi!",
     },
     Question {
         situation: "Trời tối và Pobi nghe tiếng sấm thật to.",
-        options: [("Vui", "happy"), ("Giận", "flame"), ("Sợ", "eye"), ("Mệt", "battery-dead")],
-        answer: 2,
+        options: FEELINGS,
+        answer: 3,
         hint: "Pobi run run và ôm chặt chiếc gối.",
+        reason: "Pobi lo vì tiếng sấm. Cảm ơn bé đã hiểu Pobi!",
     },
     Question {
-        situation: "Pobi chạy nhảy suốt cả buổi sáng.",
-        options: [("Giận", "flame"), ("Mệt", "battery-dead"), ("Vui", "happy"), ("Sợ", "eye")],
+        situation: "Pobi thấy bạn nhỏ bị ngã và khóc.",
+        options: FEELINGS,
         answer: 1,
-        hint: "Pobi thở hổn hển và chỉ muốn nằm nghỉ.",
+        hint: "Pobi cúi xuống nhìn bạn và mắt hơi ươn ướt.",
+        reason: "Pobi buồn thay bạn. Cảm ơn bé đã hiểu Pobi!",
     },
 ];
 
@@ -101,7 +111,8 @@ impl Quiz {
 }
 
 #[component]
-fn Practice(token: String, stars: Signal<u32>, to_shelf: EventHandler<()>) -> Element {
+fn Practice(token: String, stars: Signal<u32>) -> Element {
+    let nav = navigator();
     let mut quiz = use_signal(Quiz::default);
     let mut reward = use_signal(|| false);
 
@@ -123,20 +134,21 @@ fn Practice(token: String, stars: Signal<u32>, to_shelf: EventHandler<()>) -> El
     if q.finished() {
         return rsx! {
             section { class: "done-hero",
-                img { src: POBI_HAPPY, alt: "", style: "width: 160px" }
-                span { class: "kid-tag", "Hoàn thành vòng luyện tập" }
-                h1 { "Bé giỏi quá!" }
-                p { "Bé đoán đúng ngay lần đầu {q.score}/{QUESTIONS.len()} câu. Pobi tự hào về bé lắm." }
-            }
-            div { class: "note-card",
-                Icon { src: ICON_STAR, size: 28 }
-                div {
-                    h3 { "+1 sao" }
-                    p { "Bé đang có {stars()} sao." }
+                div { class: "reward-stage",
+                    img { src: POBI_HAPPY, alt: "" }
+                    span { class: "reward-star", Icon { src: ICON_STAR, size: 40 } }
                 }
+                h1 { "HOÀN THÀNH" br {} "XUẤT SẮC!" }
+                p { "Bé đã hiểu thêm cảm xúc của Pobi." }
             }
-            button { class: "btn-primary block", onclick: move |_| { quiz.set(Quiz::default()); reward.set(false); }, "Luyện lại" }
-            button { class: "btn-outline block", onclick: move |_| to_shelf.call(()), "Sang tủ truyện" }
+            div { class: "stat-box",
+                div { p { "Hoàn thành" } h2 { "{QUESTIONS.len()}/{QUESTIONS.len()} câu" } }
+                div { p { "Bé nhận thêm" } h2 { "+1 Sao" } }
+            }
+            p { class: "kid-foot", "“Cảm ơn bé đã lắng nghe và thấu hiểu Pobi!”" }
+            div { class: "spacer" }
+            button { class: "btn-primary block", onclick: move |_| { quiz.set(Quiz::default()); reward.set(false); }, "Luyện tập vòng mới" }
+            button { class: "btn-outline block", onclick: move |_| { nav.replace(Route::Home {}); }, "Về trang chủ" }
         };
     }
 
@@ -147,39 +159,36 @@ fn Practice(token: String, stars: Signal<u32>, to_shelf: EventHandler<()>) -> El
 
     rsx! {
         div { class: "quiz-progress",
-            div { class: "quiz-head", span { "Luyện cảm xúc cùng Pobi" } span { "{q.index + 1}/{QUESTIONS.len()}" } }
+            div { class: "quiz-head", span { "Cùng hiểu cảm xúc" } span { "{q.index + 1}/{QUESTIONS.len()}" } }
             div { class: "segments",
                 for i in 0..QUESTIONS.len() {
                     span { class: if i <= q.index { "on" } else { "" }, key: "{i}" }
                 }
             }
         }
-        section { class: "quiz-card",
-            div { class: "quiz-situation",
-                img { src: POBI_LISTENING, alt: "Pobi" }
-                p { "{situation}" }
+        if q.solved {
+            section { class: "quiz-card correct",
+                div { class: "quiz-situation", img { src: POBI_HAPPY, alt: "Pobi" } }
+                h2 { "Chính xác rồi!" }
+                p { "{question.reason}" }
             }
-            h2 { "Pobi đang cảm thấy thế nào?" }
-            button { class: "link center", onclick: move |_| { spawn(async move { native::speak(situation).await; }); },
-                Icon { src: ICON_VOLUME, size: 20 }
-                " Nghe tình huống"
+        } else {
+            section { class: "quiz-card",
+                div { class: "quiz-situation", img { src: POBI_LISTENING, alt: "Pobi" } }
+                h3 { "{situation}" }
+                p { "Pobi đang cảm thấy như thế nào nhỉ?" }
+                button { class: "link center", onclick: move |_| { spawn(async move { native::speak(situation).await; }); },
+                    Icon { src: ICON_VOLUME, size: 20 }
+                    " Nghe đọc"
+                }
             }
         }
         if wrong_now {
             div { class: "note-card", role: "status",
                 Icon { src: card_icon("water"), size: 24 }
                 div {
-                    h3 { "Thử lại nhé" }
+                    h3 { "Pobi có một gợi ý nè." }
                     p { "{question.hint}" }
-                }
-            }
-        }
-        if q.solved {
-            div { class: "note-card correct", role: "status",
-                Icon { src: ICON_DONE, size: 24 }
-                div {
-                    h3 { "Đúng rồi!" }
-                    p { "Pobi đang cảm thấy {question.options[question.answer].0.to_lowercase()}." }
                 }
             }
         }
@@ -190,15 +199,18 @@ fn Practice(token: String, stars: Signal<u32>, to_shelf: EventHandler<()>) -> El
                     key: "{i}",
                     disabled: q.solved || q.tried.contains(&i),
                     onclick: move |_| { quiz.write().pick(i); },
-                    Icon { src: card_icon(icon), size: 28 }
-                    "{label}"
+                    Icon { src: card_icon(icon), size: 24 }
+                    span { class: "choice-label", "{label}" }
+                    if q.solved && i == question.answer { span { class: "choice-check", "✓" } }
                 }
             }
         }
+        div { class: "spacer" }
         if q.solved {
-            button { class: "btn-primary block", onclick: move |e| next(e), if last { "Xem kết quả" } else { "Câu tiếp theo" } }
+            p { class: "kid-foot", "Bé đã nhận ra cảm xúc của Pobi." }
+            button { class: "btn-primary block", onclick: move |e| next(e), if last { "Xem kết quả" } else { "Sang câu tiếp theo" } }
         } else if !wrong_now {
-            p { class: "kid-foot", "Chọn sai cũng không sao. Pobi sẽ giúp bé." }
+            p { class: "kid-foot", "Chọn theo cảm nhận của bé." }
         }
     }
 }
@@ -206,26 +218,15 @@ fn Practice(token: String, stars: Signal<u32>, to_shelf: EventHandler<()>) -> El
 // ---------- story shelf (S3-B) ----------
 
 #[component]
-fn Shelf(token: String) -> Element {
+fn Shelf(stories: Signal<Option<Vec<StorySummary>>>, error: Signal<Option<String>>) -> Element {
     let nav = navigator();
-    let mut stories = use_signal(|| None::<Vec<StorySummary>>);
-    let mut error = use_signal(|| None::<String>);
-    use_resource(move || {
-        let t = token.clone();
-        async move {
-            match api::list_stories(&t, true).await {
-                Ok(l) => stories.set(Some(l)),
-                Err(e) => error.set(Some(e.message)),
-            }
-        }
-    });
 
     rsx! {
         section { class: "praise-card",
             img { src: POBI_HAPPY, alt: "" }
             div {
-                h2 { "Hôm nay bé muốn đọc truyện nào?" }
-                p { "Pobi sẽ đọc cùng bé." }
+                h2 { "Đọc cùng Pobi nhé!" }
+                p { "Từng câu chuyện, thêm tự tin." }
             }
         }
         if let Some(msg) = error() {
@@ -239,11 +240,14 @@ fn Shelf(token: String) -> Element {
                     for s in list {
                         li { key: "{s.id}",
                             button { class: "story-card", onclick: move |_| { nav.push(Route::StoryRead { id: s.id }); },
-                                div { class: "story-cover", img { src: POBI_HAPPY, alt: "" } }
+                                match story_cover(&s.title) {
+                                    Some(src) => rsx! { img { class: "story-photo", src, alt: "" } },
+                                    None => rsx! { div { class: "story-cover", img { src: POBI_HAPPY, alt: "" } } },
+                                }
                                 h3 { "{s.title}" }
                                 div { class: "story-meta",
-                                    span { "{s.pages} trang" }
-                                    span { class: if s.read { "kid-tag" } else { "kid-tag new" }, if s.read { "Đã đọc" } else { "Mới" } }
+                                    span { "{s.pages} trang · Pobi đọc cùng bé" }
+                                    span { class: if s.read { "kid-tag" } else { "kid-tag new" }, if s.read { "⭐ Đã đọc" } else { "Mới" } }
                                 }
                             }
                         }
@@ -261,6 +265,20 @@ pub fn Stories() -> Element {
     let mut shelf: ShelfOpen = use_context();
     let token = auth::session(auth).map(|s| s.token).unwrap_or_default();
     let mut stars = use_signal(|| 0u32);
+    let mut stories = use_signal(|| None::<Vec<StorySummary>>);
+    let mut error = use_signal(|| None::<String>);
+    let unread = stories().map_or(0, |l| l.iter().filter(|s| !s.read).count());
+
+    let t = token.clone();
+    use_resource(move || {
+        let t = t.clone();
+        async move {
+            match api::list_stories(&t, true).await {
+                Ok(l) => stories.set(Some(l)),
+                Err(e) => error.set(Some(e.message)),
+            }
+        }
+    });
 
     let t = token.clone();
     use_future(move || {
@@ -280,18 +298,22 @@ pub fn Stories() -> Element {
                         Icon { src: ICON_BACK, size: 20 }
                     }
                     h2 { "Cảm xúc" }
+                    button { class: "back-btn book-btn", "aria-label": "Tủ truyện Pobi", onclick: move |_| shelf.set(true),
+                        Icon { src: ICON_BOOK, size: 22 }
+                        if unread > 0 { span { class: "badge-count", "{unread}" } }
+                    }
                     StarCount { stars: stars() }
                 }
                 div { class: "pill-switch", role: "tablist",
                     button { class: if !shelf() { "active" } else { "" }, role: "tab", onclick: move |_| shelf.set(false),
-                        Icon { src: card_icon("happy"), size: 18 } " Luyện cảm xúc" }
+                        Icon { src: card_icon("happy"), size: 18 } " Biểu cảm" }
                     button { class: if shelf() { "active" } else { "" }, role: "tab", onclick: move |_| shelf.set(true),
-                        Icon { src: ICON_BOOK, size: 18 } " Tủ truyện Pobi" }
+                        Icon { src: ICON_BOOK, size: 18 } " Tủ truyện" }
                 }
                 if shelf() {
-                    Shelf { token: token.clone() }
+                    Shelf { stories, error }
                 } else {
-                    Practice { token: token.clone(), stars, to_shelf: move |_| shelf.set(true) }
+                    Practice { token: token.clone(), stars }
                 }
             }
         }
@@ -314,7 +336,9 @@ pub fn StoryRead(id: i64) -> Element {
     let auth = use_auth();
     let nav = navigator();
     let mut shelf: ShelfOpen = use_context();
-    let token = auth::session(auth).map(|s| s.token).unwrap_or_default();
+    let session = auth::session(auth);
+    let token = session.as_ref().map(|s| s.token.clone()).unwrap_or_default();
+    let child = session.map(|s| s.profile.child_name).unwrap_or_default();
 
     let mut story = use_signal(|| None::<Story>);
     let mut error = use_signal(|| None::<String>);
@@ -375,18 +399,14 @@ pub fn StoryRead(id: i64) -> Element {
                         StarCount { stars: stars().unwrap_or(0) }
                     }
                     section { class: "done-hero",
-                        div { class: "reward-stage",
-                            img { src: POBI_HAPPY, alt: "" }
-                            span { class: "reward-star", Icon { src: ICON_STAR, size: 40 } }
-                        }
-                        span { class: "kid-tag", "Phần thưởng" }
-                        h1 { "+1 sao" }
-                        p { "Bé đã đọc xong truyện “{s.title}”. Pobi rất vui vì bé hiểu tình huống này." }
+                        img { class: "reward-photo", src: POBI_JUMP, alt: "" }
+                        h1 { class: "reward-title", "Bé {child} thật dũng cảm!" br {} "+1 Ngôi sao" }
+                        p { "Bé đã đọc hết câu chuyện rồi." br {} "Pobi tự hào về bé!" }
                     }
                 }
                 footer { class: "gate-actions",
-                    button { class: "btn-primary block", onclick: move |e| to_shelf(e), "Về tủ truyện" }
-                    button { class: "btn-outline block", onclick: move |_| { page.set(0); done.set(false); }, "Đọc lại" }
+                    button { class: "btn-primary block", onclick: move |_| { page.set(0); done.set(false); }, "Đọc lại" }
+                    button { class: "btn-outline block", onclick: move |e| to_shelf(e), "Về tủ truyện" }
                 }
             }
         };
@@ -408,7 +428,7 @@ pub fn StoryRead(id: i64) -> Element {
                     button { class: "back-btn", "aria-label": "Đóng truyện", onclick: move |_| nav.go_back(), Icon { src: ICON_CLOSE, size: 20 } }
                 }
                 div { class: "quiz-progress",
-                    div { class: "quiz-head", span { "Trang {i + 1}/{total}" } span { "{current.sentence_type.label()}" } }
+                    div { class: "quiz-head", span { "Tủ truyện Pobi" } span { "{i + 1}/{total}" } }
                     div { class: "segments",
                         for n in 0..total {
                             span { class: if n <= i { "on" } else { "" }, key: "{n}" }
@@ -416,20 +436,22 @@ pub fn StoryRead(id: i64) -> Element {
                     }
                 }
                 section { class: "story-page",
-                    div { class: "story-art", Icon { src: page_icon(current.sentence_type), size: 72 } }
+                    match story_page_art(&s.title, i) {
+                        Some(src) => rsx! { img { class: "story-photo", src, alt: "" } },
+                        None => rsx! { div { class: "story-art", Icon { src: page_icon(current.sentence_type), size: 72 } } },
+                    }
                     p { class: "story-text", "{current.text}" }
-                    button { class: "pobi-reads", onclick: move |_| { let t = text.clone(); spawn(async move { native::speak(&t).await; }); },
-                        img { src: POBI_SPEAKING, alt: "" }
-                        span { "Nghe Pobi đọc" }
+                    button { class: "btn-primary block", onclick: move |_| { let t = text.clone(); spawn(async move { native::speak(&t).await; }); },
                         Icon { src: ICON_VOLUME, size: 24 }
+                        "Pobi đọc"
                     }
                 }
             }
             footer { class: "gate-actions",
                 if last {
-                    button { class: "btn-primary block", onclick: move |e| finish(e), "Mình làm được rồi!" }
+                    button { class: "btn-primary block", onclick: move |e| finish(e), "Hoàn thành & Nhận sao ⭐" }
                 } else {
-                    button { class: "btn-primary block", onclick: move |_| page.set(i + 1), "Tiếp tục" }
+                    button { class: "btn-primary block", onclick: move |_| page.set(i + 1), "Tiếp theo →" }
                 }
                 if i > 0 {
                     button { class: "link center", onclick: move |_| page.set(i - 1), "Quay lại" }

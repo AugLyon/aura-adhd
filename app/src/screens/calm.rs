@@ -1,5 +1,6 @@
 //! S5 Góc Bình Yên: breathe in, blow into the microphone to grow a bubble, pop it, three times.
 use crate::auth::{self, use_auth};
+use super::aac::card_icon;
 use crate::components::*;
 use crate::{api, native, Route};
 use dioxus::prelude::*;
@@ -121,6 +122,8 @@ pub fn Calm() -> Element {
     let level = use_signal(|| 0.0f64);
     let mut hold = use_signal(|| false);
     let mut mic_ok = use_signal(|| true);
+    // shortcut: the sound choice is only remembered on screen; no audio files yet (see missing-assets.md), so nothing plays
+    let mut sound = use_signal(|| 0usize);
     let mut stars = use_signal(|| None::<u32>);
 
     use_future(move || listen(level, mic_ok));
@@ -152,27 +155,38 @@ pub fn Calm() -> Element {
 
     let s = state();
     let (face, title, sub, caption) = match s.phase {
-        Phase::Inhale(_) => (POBI_LISTENING, "Hít vào thật sâu", "Đếm chậm đến 4 cùng Pobi", "Hít vào bằng mũi nào"),
-        Phase::Exhale(_) => (POBI_SPEAKING, "Thổi vào micro để bóng to lên", "Đang thở ra thật dài...", "Giờ thở ra thật dài nhé"),
-        Phase::Pop(_) => (POBI_HAPPY, "Thành công rồi", "Bóng đã bay lên!", "Giỏi quá!"),
-        Phase::Calm => (POBI_HAPPY, "Bé đã bình tĩnh lại rồi", "Pobi tự hào về bé lắm", "Bé thở thật giỏi"),
+        Phase::Inhale(_) => (POBI_LISTENING, "Cùng hít vào sâu nào", "Đang hít vào thật chậm...", "Hít sâu bằng mũi... rồi thổi nhẹ nào"),
+        Phase::Exhale(_) => (POBI_SPEAKING, "Thổi vào micro để bóng to lên", "Đang thở ra thật dài...", "Hít sâu bằng mũi... rồi thổi nhẹ nào"),
+        Phase::Pop(_) => (POBI_HAPPY, "Thành công rồi", "Bóng đã bay lên!", "Hít sâu bằng mũi... rồi thổi nhẹ nào"),
+        Phase::Calm => (POBI_HAPPY, "Bé đã bình tĩnh lại rồi", "Pobi tự hào về bé lắm", "Bé làm tốt lắm"),
     };
     let popping = matches!(s.phase, Phase::Pop(_));
     let pct = (s.progress() * 100.0).round();
 
     rsx! {
         div { class: "screen",
-            div { class: "screen-body calm",
+            div { class: if popping || s.done() { "screen-body calm sparkle" } else { "screen-body calm" },
                 header { class: "kid-bar",
                     button { class: "back-btn", "aria-label": "Quay lại", onclick: move |_| nav.go_back(),
                         Icon { src: ICON_BACK, size: 20 }
                     }
-                    h2 { "Góc Bình Yên" }
+                    h2 { "GÓC BÌNH YÊN" }
                 }
-                p { class: "calm-banner", "Cùng Pobi thở thật chậm nhé" }
+                section { class: "sound-card",
+                    p { "Âm thanh xoa dịu" }
+                    div { class: "sound-pills", role: "radiogroup",
+                        for (i, (name, icon)) in [("Mưa rơi", "rainy"), ("Gió nhẹ", "leaf"), ("Sóng biển", "water")].into_iter().enumerate() {
+                            button { class: if sound() == i { "active" } else { "" }, role: "radio", "aria-checked": "{sound() == i}", key: "{i}",
+                                onclick: move |_| sound.set(i),
+                                Icon { src: card_icon(icon), size: 14 }
+                                "{name}"
+                            }
+                        }
+                    }
+                }
                 div { class: "calm-bear",
                     img { src: face, alt: "Pobi" }
-                    p { "{caption}" }
+                    p { "Pobi: “{caption}”" }
                 }
                 div { class: "bubble-stage",
                     div { class: if popping { "big-bubble pop" } else { "big-bubble" }, style: "--s: {s.bubble()}",
@@ -216,8 +230,8 @@ pub fn Calm() -> Element {
             }
             footer { class: "gate-actions",
                 if s.done() {
-                    button { class: "btn-primary block", onclick: move |_| { nav.replace(Route::Home {}); }, "Về với bé" }
-                    button { class: "btn-outline block", onclick: move |_| {
+                    button { class: "btn-outline block", onclick: move |_| { nav.replace(Route::Home {}); }, "Về với bé" }
+                    button { class: "link center", onclick: move |_| {
                         state.set(Breath::new());
                         stars.set(None);
                         mic_ok.set(true);
