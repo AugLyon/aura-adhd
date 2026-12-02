@@ -9,6 +9,9 @@ use auth::Auth;
 use screens::*;
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
+const LEXEND_REGULAR: Asset = asset!("/assets/fonts/Lexend-Regular.ttf");
+const LEXEND_SEMIBOLD: Asset = asset!("/assets/fonts/Lexend-SemiBold.ttf");
+const LEXEND_BOLD: Asset = asset!("/assets/fonts/Lexend-Bold.ttf");
 
 #[derive(Routable, Clone, PartialEq)]
 #[rustfmt::skip]
@@ -60,8 +63,8 @@ fn App() -> Element {
     use_future(move || auth::restore(auth));
 
     rsx! {
-        // shortcut: font loads from Google Fonts at runtime, falls back to system font offline; bundle the .ttf if the app must work offline
-        document::Link { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap" }
+        // Asset URLs are hashed at build time, so the @font-face rules are written here instead of in main.css.
+        style { "@font-face {{ font-family: 'Lexend'; font-weight: 400; src: url({LEXEND_REGULAR}); }} @font-face {{ font-family: 'Lexend'; font-weight: 600; src: url({LEXEND_SEMIBOLD}); }} @font-face {{ font-family: 'Lexend'; font-weight: 700; src: url({LEXEND_BOLD}); }}" }
         document::Stylesheet { href: MAIN_CSS }
         Router::<Route> {}
     }

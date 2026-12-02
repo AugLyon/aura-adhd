@@ -4,6 +4,33 @@ use dioxus::prelude::*;
 pub const POBI_HAPPY: Asset = asset!("/assets/pobi/pobi-happy.svg");
 pub const POBI_SPEAKING: Asset = asset!("/assets/pobi/pobi-speaking.svg");
 pub const POBI_LISTENING: Asset = asset!("/assets/pobi/pobi-listening.svg");
+pub const POBI_JUMP: Asset = asset!("/assets/stories/pobi-jump.jpg");
+
+const COVER_HAIRCUT: Asset = asset!("/assets/stories/cover-haircut.jpg");
+const COVER_DENTIST: Asset = asset!("/assets/stories/cover-dentist.jpg");
+const HAIRCUT_PAGES: [Asset; 4] = [
+    asset!("/assets/stories/haircut-1.jpg"),
+    asset!("/assets/stories/haircut-2.jpg"),
+    asset!("/assets/stories/haircut-3.jpg"),
+    asset!("/assets/stories/haircut-4.jpg"),
+];
+
+// shortcut: illustrations are matched by keyword in the title because only two stories were illustrated; store an image per story if parents' stories need art
+pub fn story_cover(title: &str) -> Option<Asset> {
+    let t = title.to_lowercase();
+    if t.contains("cắt tóc") {
+        Some(COVER_HAIRCUT)
+    } else if t.contains("khám răng") {
+        Some(COVER_DENTIST)
+    } else {
+        None
+    }
+}
+
+/// Illustration for page `i` (0-based) of a story.
+pub fn story_page_art(title: &str, i: usize) -> Option<Asset> {
+    title.to_lowercase().contains("cắt tóc").then(|| HAIRCUT_PAGES.get(i).copied()).flatten()
+}
 
 pub const ICON_HAND: Asset = asset!("/assets/ionicons/hand-left-outline.svg");
 pub const ICON_WIND: Asset = asset!("/assets/feather/wind.svg");
