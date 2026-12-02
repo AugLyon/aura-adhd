@@ -25,7 +25,7 @@ App đang dùng tạm: icon Ionicons/Feather và 3 mặt Pobi (Happy, Speaking, 
 | 11 | File font Lexend (Regular, SemiBold, Bold) | Hiện tải từ Google Fonts khi chạy, offline sẽ dùng font hệ thống. Bản Lexend là OFL (miễn phí); mình tải giúp được nếu bạn đồng ý |
 | 12 | Nhạc Pobi khi đánh răng (file âm thanh) | Cần cho màn S4-05 Cài đặt (chưa làm vì thiếu file này) |
 
-## C. Chữ và ảnh chụp để khớp nội dung
+## C. (Đã xong) Chữ khớp Figma — dựa trên các file trong app/assets/screens
 
 Figma qua MCP chỉ cho tên layer, không cho chữ, và gói Starter đã hết lượt. Vì vậy phần lớn chữ trong app là mình tự viết.
 Gửi **ảnh chụp từng frame** (PNG) hoặc chữ chính xác của các frame này để mình thay:
@@ -38,3 +38,10 @@ Nếu hạn mức Figma reset, mình đọc lại được trực tiếp và kh�
 ## D. Màu mình tự thêm (cần bạn xác nhận)
 
 `design-system.md` chỉ có 11 màu. Mình thêm: vàng mật ong `#E2A33F` (bình mật, ngôi sao thưởng, gradient `#F3C768 → #E2A33F`) và nâu đỏ `#A4503F` (nút "Xóa hoạt động").
+
+## E. Còn thiếu sau lượt khớp Figma
+
+- Âm thanh: Mưa rơi / Gió nhẹ / Sóng biển (Góc Bình Yên) và nhạc Pobi đánh răng. App đã có nút chọn nhưng chưa phát tiếng.
+- Mục 3 (bình mật), 11 (font Lexend) đã xong: font đóng gói trong app; bình mật vẫn vẽ bằng CSS vì đã giống Figma.
+- Chưa có ảnh: bìa/trang truyện ngoài hai truyện "cắt tóc" và "khám răng", Pobi nhiều dáng (mục A2), hình thẻ AAC (A5), hình tình huống cảm xúc (A7).
+- Báo cáo tuần: Figma có thẻ AAC và "bước" thời gian biểu, app đang đo truyện đã đọc và hoạt động xong.
