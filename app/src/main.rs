@@ -42,6 +42,8 @@ pub enum Route {
     ActivityEdit { id: i64 },
     #[route("/parent/activity/:id/steps")]
     ActivitySteps { id: i64 },
+    #[route("/parent/activity/:id/preview/:step")]
+    ActivityPreview { id: i64, step: usize },
     #[route("/parent/stories")]
     ParentStories {},
     #[route("/parent/stories/:id")]

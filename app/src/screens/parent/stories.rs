@@ -6,7 +6,7 @@ use crate::{api, Route};
 use dioxus::prelude::*;
 use shared::{NewStory, Story, StoryPage, StoryStatus, StorySummary, UpdateStory};
 
-const SUBTITLE: &str = "Tạo truyện giúp bé hiểu những tình huống mới.";
+const SUBTITLE: &str = "Cùng bé làm quen với điều mới.";
 
 fn token() -> String {
     auth::session(use_auth()).map(|s| s.token).unwrap_or_default()
@@ -54,19 +54,19 @@ pub fn ParentStories() -> Element {
     };
 
     rsx! {
-        ParentShell { title: "Truyện xã hội", subtitle: SUBTITLE, tab: 1,
+        ParentShell { title: "Tạo truyện cho bé", subtitle: SUBTITLE, tab: 1,
             action: rsx! {
                 button { class: "btn-primary block", disabled: busy(), onclick: create,
-                    if busy() { "Đang tạo bản thảo..." } else { "Tạo bản thảo truyện" }
+                    if busy() { "Đang tạo..." } else { "Tạo truyện" }
                 }
             },
             section { class: "form",
                 label { class: "form-field",
-                    span { "Chủ đề truyện" }
+                    span { "Chủ đề" }
                     input { class: "box", value: "{topic}", maxlength: "80", placeholder: "Ví dụ: Đi khám bác sĩ", oninput: move |e| topic.set(e.value()) }
                 }
                 label { class: "form-field",
-                    span { "Bối cảnh (không bắt buộc)" }
+                    span { "Bối cảnh thêm (không bắt buộc)" }
                     textarea { class: "box area", value: "{context}", maxlength: "300", rows: "3",
                         placeholder: "Ví dụ: Hôm nay bé cùng bố mẹ đến phòng khám.", oninput: move |e| context.set(e.value()) }
                 }
@@ -74,12 +74,18 @@ pub fn ParentStories() -> Element {
             if busy() {
                 div { class: "note-card", role: "status",
                     Icon { src: ICON_TIMER, size: 20 }
-                    p { "Đang tạo nội dung. Pobi viết 4 phần của câu chuyện..." }
+                    div {
+                        h3 { "Đang tạo câu chuyện…" }
+                        p { "Vui lòng chờ trong giây lát. Bạn sẽ được xem và sửa nội dung trước khi duyệt." }
+                    }
                 }
             }
             div { class: "note-card",
-                Icon { src: ICON_INFO, size: 20 }
-                p { "Bản thảo cần bố mẹ đọc và duyệt trước khi bé được đọc." }
+                Icon { src: ICON_LOCK_CLOSED, size: 20 }
+                div {
+                    h3 { "Chỉ hiển thị khi phụ huynh duyệt" }
+                    p { "Truyện cần được bạn kiểm tra trước khi xuất bản cho bé." }
+                }
             }
             if let Some(msg) = error() {
                 p { class: "form-error", role: "alert", "{msg}" }
@@ -94,7 +100,7 @@ pub fn ParentStories() -> Element {
                                     span { class: "activity-icon", Icon { src: ICON_BOOK } }
                                     div { class: "activity-text",
                                         h3 { "{s.title}" }
-                                        p { if s.status == StoryStatus::Approved { "Đã duyệt · {s.pages} trang" } else { "Chờ bố mẹ duyệt · {s.pages} trang" } }
+                                        p { if s.status == StoryStatus::Approved { "Đã duyệt · {s.pages} trang" } else { "Chờ phụ huynh duyệt · {s.pages} trang" } }
                                     }
                                     Icon { src: ICON_ARROW_RIGHT, size: 20 }
                                 }
@@ -132,7 +138,7 @@ pub fn StoryEdit(id: i64) -> Element {
 
     let Some(s) = story() else {
         return rsx! {
-            ParentShell { title: "Truyện xã hội", subtitle: SUBTITLE, tab: 1,
+            ParentShell { title: "Truyện cho bé", subtitle: SUBTITLE, tab: 1,
                 action: rsx! { button { class: "btn-outline block", onclick: move |_| nav.go_back(), "Quay lại" } },
                 if let Some(msg) = error() { p { class: "form-error", role: "alert", "{msg}" } } else { p { "Đang tải..." } }
             }
@@ -191,10 +197,18 @@ pub fn StoryEdit(id: i64) -> Element {
         }
     };
 
+    let start_edit = {
+        let s = s.clone();
+        move |_| {
+            title.set(s.title.clone());
+            texts.set(s.pages.iter().map(|p| p.text.clone()).collect());
+            editing.set(true);
+        }
+    };
     let action = if approved {
         rsx! {
-            button { class: "btn-outline block", onclick: move |_| { nav.push(Route::StoryRead { id }); }, "Đọc thử" }
-            button { class: "btn-primary block", onclick: move |_| { nav.replace(Route::ParentStories {}); }, "Tạo truyện mới" }
+            button { class: "btn-primary block", onclick: move |_| { nav.push(Route::StoryRead { id }); }, "Xem truyện" }
+            button { class: "btn-outline block", onclick: move |_| { nav.replace(Route::ParentStories {}); }, "Quay lại danh sách truyện" }
         }
     } else if editing() {
         rsx! {
@@ -204,25 +218,18 @@ pub fn StoryEdit(id: i64) -> Element {
     } else {
         rsx! {
             div { class: "action-row",
-                button { class: "btn-outline block", onclick: {
-                    let s = s.clone();
-                    move |_| {
-                        title.set(s.title.clone());
-                        texts.set(s.pages.iter().map(|p| p.text.clone()).collect());
-                        editing.set(true);
-                    }
-                }, "Sửa nội dung" }
+                button { class: "btn-outline block", onclick: start_edit.clone(), "Sửa câu chữ" }
                 button { class: "btn-outline block", onclick: discard, "Xóa" }
             }
-            button { class: "btn-primary block", disabled: busy(), onclick: approve, "Duyệt và xuất bản" }
+            button { class: "btn-primary block", disabled: busy(), onclick: approve, "Duyệt & xuất bản cho bé" }
         }
     };
     let shown_title = s.title.clone();
 
     rsx! {
-        ParentShell { title: "Truyện xã hội", subtitle: SUBTITLE, tab: 1, action,
+        ParentShell { title: "{shown_title}", subtitle: if approved { "Truyện đã sẵn sàng để cùng bé đọc." } else { "Đọc và điều chỉnh để phù hợp với bé." }, tab: 1, action,
             span { class: if approved { "kid-tag ok" } else { "kid-tag" },
-                if approved { "Đã duyệt" } else { "Chờ bố mẹ duyệt" }
+                if approved { "✓ Đã duyệt" } else { "Chờ phụ huynh duyệt" }
             }
             if editing() {
                 label { class: "form-field",
@@ -230,14 +237,15 @@ pub fn StoryEdit(id: i64) -> Element {
                     input { class: "box", value: "{title}", maxlength: "80", oninput: move |e| title.set(e.value()) }
                 }
             } else {
-                div { class: "parent-title",
-                    h1 { "{shown_title}" }
-                    p { if approved { "Truyện đã xuất bản, bé có thể đọc ở Tủ truyện Pobi." } else { "Bản thảo do Pobi viết. Bố mẹ đọc kỹ rồi duyệt nhé." } }
-                }
             }
             for (i, page) in s.pages.iter().enumerate() {
                 section { class: "story-part", key: "{i}",
-                    h3 { "{page.sentence_type.label()}" }
+                    div { class: "part-head",
+                        h3 { "{page.sentence_type.label()}" }
+                        if !approved && !editing() {
+                            button { class: "link small", onclick: start_edit.clone(), "Sửa" }
+                        }
+                    }
                     if editing() {
                         textarea { class: "box area", rows: "3", maxlength: "300", value: "{texts.read().get(i).cloned().unwrap_or_default()}",
                             "aria-label": "{page.sentence_type.label()}",
@@ -250,15 +258,14 @@ pub fn StoryEdit(id: i64) -> Element {
             if approved {
                 div { class: "note-card",
                     Icon { src: ICON_DONE, size: 20 }
-                    p { "Truyện đã nằm trong Tủ truyện Pobi của bé. Truyện đã duyệt không sửa được nữa." }
+                    p { "Bạn đã duyệt nội dung. Bé có thể xem câu chuyện này trong thư viện truyện." }
                 }
             }
             if let Some(msg) = error() {
                 p { class: "form-error", role: "alert", "{msg}" }
             }
-            // Read-only reminder of where the draft comes from.
             if !approved && !editing() {
-                p { class: "kid-foot", "Chủ đề: {s.topic}" }
+                p { class: "kid-foot", "Đây là câu chuyện minh họa. Nội dung chưa hiển thị cho bé cho đến khi bạn duyệt." }
             }
         }
     }

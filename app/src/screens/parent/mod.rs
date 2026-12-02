@@ -7,5 +7,5 @@ mod stories;
 pub use activity::{ActivityEdit, ActivityNew, ActivitySteps};
 pub use gate::ParentGate;
 pub use report::ParentReport;
-pub use schedule::{Draft, ParentSchedule};
+pub use schedule::{use_draft, Draft, ParentSchedule};
 pub use stories::{ParentStories, StoryEdit};

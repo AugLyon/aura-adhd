@@ -10,7 +10,7 @@ pub use aac::Aac;
 pub use calm::Calm;
 pub use home::Home;
 pub use login::Login;
-pub use routine::Routine;
+pub use routine::{ActivityPreview, Routine};
 pub use stories::{StoryRead, Stories};
 pub use parent::{ActivityEdit, ActivityNew, ActivitySteps, Draft, ParentGate, ParentReport, ParentSchedule, ParentStories, StoryEdit};
 

@@ -362,6 +362,10 @@ pub fn ActivitySteps(id: i64) -> Element {
                             oninput: move |e| edit_step(s, &|st| st.description = e.value()) }
                     }
                 }
+                button { class: "btn-outline block", onclick: move |_| {
+                    let timed = a.steps.iter().position(|s| s.duration_secs > 0).unwrap_or(0);
+                    nav.push(Route::ActivityPreview { id, step: changed().unwrap_or(timed) });
+                }, "Xem trước trên màn hình bé" }
                 div { class: "note-card timer-note",
                     div { class: "honey-jar", span {} }
                     div {

@@ -112,7 +112,7 @@ pub fn ParentGate() -> Element {
     let (title, body, action) = match mode() {
         Mode::Create { confirming: false } => ("Tạo mã PIN phụ huynh", "Chọn 4 số để khóa khu vực cài đặt, bé sẽ không vào nhầm.", "Tiếp tục"),
         Mode::Create { confirming: true } => ("Nhập lại mã PIN", "Nhập lại 4 số vừa chọn để xác nhận.", "Lưu mã PIN"),
-        _ => ("Dành cho phụ huynh", "Nhập mã PIN 4 số để vào khu vực cài đặt. Bé nhờ bố mẹ giúp nhé!", "Mở khóa"),
+        _ => ("Khu vực phụ huynh", "Nhập mã PIN gồm 4 chữ số để tiếp tục. Đây là không gian dành riêng cho cha mẹ.", "Xác nhận"),
     };
     let locked = matches!(mode(), Mode::Locked { .. });
     let ready = pin().len() == PIN_LEN && !busy() && !locked && mode() != Mode::Loading;
@@ -124,18 +124,18 @@ pub fn ParentGate() -> Element {
                     button { class: "back-btn", "aria-label": "Quay lại", onclick: move |_| nav.go_back(),
                         Icon { src: ICON_BACK, size: 20 }
                     }
-                    span { class: "area-label", "Khu vực phụ huynh" }
+                    span { class: "area-label", "AURA · Phụ huynh" }
                 }
 
                 if let Mode::Locked { secs } = mode() {
-                    h1 { class: "gate-title", "Dành cho phụ huynh" }
+                    h1 { class: "gate-title", "Khu vực phụ huynh" }
                     section { class: "gate-locked",
                         span { class: "shield", Icon { src: ICON_LOCK_CLOSED, size: 28 } }
-                        h2 { "Tạm khóa để bảo vệ bé" }
-                        p { "Mã PIN đã nhập sai 5 lần liên tiếp." }
+                        h2 { "Bạn đã nhập sai PIN quá nhiều lần" }
+                        p { "Bàn phím tạm khóa sau 5 lần nhập sai." }
                         div { class: "countdown", role: "timer",
                             Icon { src: ICON_TIMER, size: 20 }
-                            "Thử lại sau {mmss(secs)}"
+                            "Vui lòng thử lại sau {secs} giây"
                         }
                     }
                 } else {
@@ -150,7 +150,7 @@ pub fn ParentGate() -> Element {
                 if !locked {
                     p { class: "gate-hint", role: "status",
                         Icon { src: ICON_INFO, size: 20 }
-                        {hint().unwrap_or_else(|| "Mã PIN giúp bé không vào nhầm phần cài đặt.".into())}
+                        {hint().unwrap_or_else(|| "Thông tin của bé được bảo vệ".into())}
                     }
                 }
                 PinPad { disabled: locked || busy(), onkey: move |k| pin.set(pin_press(&pin(), k)) }
@@ -159,7 +159,7 @@ pub fn ParentGate() -> Element {
                 button { class: "btn-primary block", disabled: !ready, onclick: submit,
                     if busy() { "Đang kiểm tra..." } else { "{action}" }
                 }
-                button { class: "btn-outline block", onclick: move |_| { nav.replace(Route::Home {}); }, "Quay lại cho bé" }
+                button { class: "btn-outline block", onclick: move |_| { nav.replace(Route::Home {}); }, "Quay lại với bé" }
             }
         }
     }

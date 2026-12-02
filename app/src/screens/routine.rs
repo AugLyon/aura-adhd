@@ -192,31 +192,7 @@ pub fn Routine() -> Element {
         }
         Mode::Step { act, step, left } => {
             let Some(a) = items.get(act) else { return rsx! {} };
-            let s = &a.steps[step];
-            rsx! {
-                div { class: "step-now",
-                    p { "Bước {step + 1}/{a.steps.len()} · {a.name}" }
-                    h1 { "{s.title}" }
-                }
-                section { class: "timer-card",
-                    div { class: "timer-stage",
-                        LiquidTimer { level: jar_level(left, s.duration_secs) }
-                        img { class: "timer-pobi", src: POBI_SPEAKING, alt: "" }
-                    }
-                    if s.duration_secs > 0 {
-                        h3 { role: "timer", "Còn {mmss(left as u64)}" }
-                        p { "Mật ong chảy hết là xong bước này." }
-                        span { class: "kid-tag", "Bước {step + 1} · {format_duration(s.duration_secs)}" }
-                    } else {
-                        h3 { "Bé làm từ từ nhé" }
-                        p { "Làm xong thì gạt nút bên dưới." }
-                    }
-                    if !s.description.is_empty() {
-                        p { "{s.description}" }
-                    }
-                }
-                StepList { activity: a.clone(), current: step }
-            }
+            rsx! { StepCard { activity: a.clone(), step, left } }
         }
         Mode::Between { act, next } => {
             let Some(a) = items.get(act) else { return rsx! {} };
@@ -287,6 +263,73 @@ pub fn Routine() -> Element {
         div { class: "screen",
             div { class: "screen-body kid", {header} {body} }
             footer { class: "gate-actions", {action} }
+        }
+    }
+}
+
+/// The step screen's body (S4-02): title, honey timer and step list.
+#[component]
+fn StepCard(activity: Activity, step: usize, left: u32) -> Element {
+    let a = &activity;
+    let s = &a.steps[step];
+    rsx! {
+        div { class: "step-now",
+            p { "Bước {step + 1}/{a.steps.len()} · {a.name}" }
+            h1 { "{s.title}" }
+        }
+        section { class: "timer-card",
+            div { class: "timer-stage",
+                LiquidTimer { level: jar_level(left, s.duration_secs) }
+                img { class: "timer-pobi", src: POBI_SPEAKING, alt: "" }
+            }
+            if s.duration_secs > 0 {
+                h3 { role: "timer", "Còn {mmss(left as u64)}" }
+                p { "Mật ong chảy hết là xong bước này." }
+                span { class: "kid-tag", "Bước {step + 1} · {format_duration(s.duration_secs)}" }
+            } else {
+                h3 { "Bé làm từ từ nhé" }
+                p { "Làm xong thì gạt nút bên dưới." }
+            }
+            if !s.description.is_empty() {
+                p { "{s.description}" }
+            }
+        }
+        StepList { activity: a.clone(), current: step }
+    }
+}
+
+/// S6-21 / S6-22: what the child will see for one step of the routine being edited, jar half full; nothing is saved or counted.
+#[component]
+pub fn ActivityPreview(id: i64, step: usize) -> Element {
+    let nav = navigator();
+    let token = auth::session(use_auth()).map(|s| s.token).unwrap_or_default();
+    let draft = super::parent::use_draft();
+    let mut stars = use_signal(|| 0u32);
+    use_resource(move || {
+        let t = token.clone();
+        async move {
+            if let Ok(s) = api::get_stars(&t).await {
+                stars.set(s.stars);
+            }
+        }
+    });
+    let Some(a) = draft.read().list.get(id as usize).cloned().filter(|a| step < a.steps.len()) else {
+        return rsx! { div { class: "screen", p { "Không tìm thấy bước này." } } };
+    };
+    let left = a.steps[step].duration_secs / 2;
+    rsx! {
+        div { class: "screen",
+            div { class: "screen-body kid",
+                header { class: "kid-bar",
+                    button { class: "back-btn", "aria-label": "Quay lại", onclick: move |_| nav.go_back(), Icon { src: ICON_BACK, size: 20 } }
+                    h2 { "{a.name.to_uppercase()}" }
+                    StarCount { stars: stars() }
+                }
+                StepCard { activity: a, step, left }
+            }
+            footer { class: "gate-actions",
+                button { class: "btn-primary block", onclick: move |_| nav.go_back(), "QUAY LẠI CHỈNH CÁC BƯỚC" }
+            }
         }
     }
 }
