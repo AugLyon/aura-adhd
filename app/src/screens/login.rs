@@ -2,7 +2,7 @@ use crate::auth::{self, use_auth, Auth};
 use crate::components::*;
 use crate::{api, Route};
 use dioxus::prelude::*;
-use shared::{LoginReq, RegisterReq};
+use shared::{AgeBand, LoginReq, RegisterReq};
 
 // Public demo account for the "try it" button; created on first use.
 const DEMO_EMAIL: &str = "demo@aura.app";
@@ -16,8 +16,8 @@ pub fn Login() -> Element {
     let mut email = use_signal(String::new);
     let mut password = use_signal(String::new);
     let mut show_password = use_signal(|| false);
-    let mut child_name = use_signal(String::new);
-    let mut child_age = use_signal(String::new);
+    let mut alias = use_signal(String::new);
+    let mut band = use_signal(|| None::<AgeBand>);
     let mut error = use_signal(|| None::<String>);
     let mut busy = use_signal(|| false);
 
@@ -35,12 +35,12 @@ pub fn Login() -> Element {
         }
         error.set(None);
         let res = if registering() {
-            let Ok(age) = child_age().trim().parse::<u8>() else {
-                error.set(Some("Tuổi của bé cần là một số, ví dụ 5.".into()));
+            let Some(age_band) = band() else {
+                error.set(Some("Bạn chọn nhóm tuổi của bé nhé.".into()));
                 return;
             };
             busy.set(true);
-            api::register(&RegisterReq { email: email(), password: password(), child_name: child_name(), child_age: age }).await
+            api::register(&RegisterReq { email: email(), password: password(), display_alias: alias(), age_band }).await
         } else {
             busy.set(true);
             api::login(&LoginReq { email: email(), password: password() }).await
@@ -61,7 +61,7 @@ pub fn Login() -> Element {
         let creds = LoginReq { email: DEMO_EMAIL.into(), password: DEMO_PASSWORD.into() };
         let res = match api::login(&creds).await {
             Err(e) if e.is_unauthorized() => {
-                api::register(&RegisterReq { email: creds.email, password: creds.password, child_name: "Bé Nam".into(), child_age: 5 }).await
+                api::register(&RegisterReq { email: creds.email, password: creds.password, display_alias: "Nam".into(), age_band: AgeBand::Band3To5 }).await
             }
             other => other,
         };
@@ -86,13 +86,20 @@ pub fn Login() -> Element {
 
                 form { class: "auth-form", onsubmit: submit,
                     if registering() {
-                        Field { label: "Tên của bé", icon: ICON_HAPPY,
-                            input { r#type: "text", placeholder: "Ví dụ: Bé Nam", value: "{child_name}", autocomplete: "off",
-                                oninput: move |e| child_name.set(e.value()) }
+                        // NFR-SEC-02: a nickname and an age group, never the real name or exact age.
+                        Field { label: "Biệt danh của bé", icon: ICON_HAPPY,
+                            input { r#type: "text", placeholder: "Ví dụ: Bin (không cần tên thật)", value: "{alias}", autocomplete: "off",
+                                maxlength: "30", oninput: move |e| alias.set(e.value()) }
                         }
-                        Field { label: "Tuổi của bé", icon: ICON_HAPPY,
-                            input { r#type: "number", inputmode: "numeric", min: "1", max: "18", placeholder: "Ví dụ: 5", value: "{child_age}",
-                                oninput: move |e| child_age.set(e.value()) }
+                        div { class: "field",
+                            span { class: "field-label", "Nhóm tuổi của bé" }
+                            div { class: "chips age-band", role: "radiogroup",
+                                for b in AgeBand::ALL {
+                                    button { r#type: "button", role: "radio", "aria-checked": "{band() == Some(b)}",
+                                        class: if band() == Some(b) { "chip active" } else { "chip" },
+                                        onclick: move |_| band.set(Some(b)), "{b.label()}" }
+                                }
+                            }
                         }
                     }
                     Field { label: "Email", icon: ICON_MAIL,

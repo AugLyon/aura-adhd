@@ -96,7 +96,7 @@ pub fn ParentReport() -> Element {
                 p { class: "form-error", role: "alert", "{msg}" }
             }
             match report() {
-                None => rsx! { if error().is_none() { p { "Đang tải..." } } },
+                None => rsx! { if error().is_none() { Loading {} } },
                 Some(r) => rsx! {
                     div { class: "range", Icon { src: ICON_CALENDAR, size: 20 } "Tuần này · {r.from} – {r.to}" }
                     div { class: "note-card",

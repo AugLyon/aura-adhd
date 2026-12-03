@@ -1,4 +1,4 @@
-//! Social stories: a parent writes a topic, the server drafts four pages, the parent edits and approves.
+//! Social stories: a parent writes a topic, the server drafts the pages (see [`crate::draft`]), the parent edits and approves.
 use crate::{bad_request, ApiError, AuthUser};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
@@ -52,7 +52,9 @@ pub async fn create(State(db): State<SqlitePool>, user: AuthUser, Json(req): Jso
     if context.chars().count() > 300 {
         return Err(bad_request("Bối cảnh tối đa 300 ký tự"));
     }
-    let id = insert(&db, user.id, topic, context, StoryStatus::Pending).await?;
+    let alias: String = sqlx::query_scalar("SELECT display_alias FROM users WHERE id = ?").bind(user.id).fetch_one(&db).await?;
+    let pages = crate::draft::draft(topic, context, &alias).await;
+    let id = insert(&db, user.id, topic, context, StoryStatus::Pending, pages).await?;
     let story = load(&db, user.id, id).await?.ok_or(NOT_FOUND)?;
     Ok((StatusCode::CREATED, Json(story)))
 }
@@ -156,7 +158,7 @@ fn type_key(t: SentenceType) -> &'static str {
     }
 }
 
-async fn insert(db: &SqlitePool, user_id: i64, topic: &str, context: &str, status: StoryStatus) -> Result<i64, ApiError> {
+async fn insert(db: &SqlitePool, user_id: i64, topic: &str, context: &str, status: StoryStatus, pages: Vec<StoryPage>) -> Result<i64, ApiError> {
     let mut tx = db.begin().await?;
     let id: i64 = sqlx::query_scalar("INSERT INTO stories (user_id, title, topic, context, status) VALUES (?, ?, ?, ?, ?) RETURNING id")
         .bind(user_id)
@@ -166,7 +168,7 @@ async fn insert(db: &SqlitePool, user_id: i64, topic: &str, context: &str, statu
         .bind(status.as_str())
         .fetch_one(&mut *tx)
         .await?;
-    for (pos, page) in draft_pages(topic, context).into_iter().enumerate() {
+    for (pos, page) in pages.into_iter().enumerate() {
         sqlx::query("INSERT INTO story_pages (story_id, position, sentence_type, text) VALUES (?, ?, ?, ?)")
             .bind(id)
             .bind(pos as i64)
@@ -181,11 +183,12 @@ async fn insert(db: &SqlitePool, user_id: i64, topic: &str, context: &str, statu
 
 /// Sample story from the design's theme, already approved, so a new child's shelf isn't empty.
 pub async fn seed(db: &SqlitePool, user_id: i64) -> Result<(), ApiError> {
-    insert(db, user_id, "Đi cắt tóc cùng mẹ", "Mẹ và con cùng đến tiệm cắt tóc. Chú thợ cắt tóc rất hiền.", StoryStatus::Approved).await?;
+    let (topic, context) = ("Đi cắt tóc cùng mẹ", "Mẹ và con cùng đến tiệm cắt tóc. Chú thợ cắt tóc rất hiền.");
+    insert(db, user_id, topic, context, StoryStatus::Approved, draft_pages(topic, context)).await?;
     Ok(())
 }
 
-// shortcut: pages come from fixed templates filled with the topic, not from an AI; the parent edits them before approving
+/// The offline fallback (NFR-REL-03): fixed templates filled with the topic; the parent edits them before approving.
 pub fn draft_pages(topic: &str, context: &str) -> Vec<StoryPage> {
     let topic = topic.trim().to_lowercase();
     let context = context.trim();

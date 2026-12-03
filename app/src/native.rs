@@ -22,6 +22,29 @@ pub fn unlock_speech() {
     );
 }
 
+/// NFR-PERF-01/02: measures touch → next painted frame after the screen changed, and logs it.
+/// Read the numbers in the WebView inspector (`window.__auraPerf`) or the device log ("AURA perf").
+pub fn perf_hooks() {
+    document::eval(
+        r#"if (!window.__auraPerf) {
+            window.__auraPerf = [];
+            window.__auraMark = (name, ms) => {
+                window.__auraPerf.push({ name, ms: Math.round(ms) });
+                if (window.__auraPerf.length > 100) window.__auraPerf.shift();
+                console.debug('AURA perf ' + name + ' ' + Math.round(ms) + 'ms');
+            };
+            let start = 0;
+            document.addEventListener('pointerdown', () => { start = performance.now(); }, true);
+            new MutationObserver(() => {
+                if (!start) return;
+                const t0 = start;
+                start = 0;
+                requestAnimationFrame(() => window.__auraMark('touch', performance.now() - t0));
+            }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+        }"#,
+    );
+}
+
 /// A short buzz, e.g. when a 5th AAC card is tapped. Android only: iOS WebViews have no vibration.
 pub fn nudge() {
     document::eval("navigator.vibrate && navigator.vibrate(60)");
@@ -50,20 +73,116 @@ pub fn debounce_taps() {
     );
 }
 
+/// NFR-SENS-03: every sound the app makes goes through one gain node, capped here; TTS uses the same level.
+/// shortcut: one fixed level for every child; add a parent setting if families ask for it
+const MAX_GAIN: f64 = 0.5;
+
+/// Defines `window.__auraOut()`: the shared AudioContext's capped output. iOS starts audio only after a touch,
+/// so the context is resumed on every touch until it runs.
+const AUDIO_OUT: &str = r#"if (!window.__auraOut) {
+    window.__auraOut = () => {
+        if (!window.__auraAudio) {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const out = ctx.createGain();
+            out.gain.value = MAX_GAIN;
+            out.connect(ctx.destination);
+            window.__auraAudio = { ctx, out };
+            document.addEventListener('pointerdown', () => ctx.resume());
+        }
+        window.__auraAudio.ctx.resume();
+        return window.__auraAudio;
+    };
+}"#;
+
+fn with_audio(js: &str) -> String {
+    format!("{}\n{js}", AUDIO_OUT.replace("MAX_GAIN", &MAX_GAIN.to_string()))
+}
+
+/// REQ-04: a soft wooden tap when the child picks an answer, never a buzzer. Synthesised, so no sound file.
+pub fn wood_tap() {
+    document::eval(&with_audio(
+        r#"const { ctx, out } = window.__auraOut();
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const env = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, t);
+        osc.frequency.exponentialRampToValueAtTime(520, t + 0.08);
+        env.gain.setValueAtTime(0.0001, t);
+        env.gain.exponentialRampToValueAtTime(0.6, t + 0.005);
+        env.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+        osc.connect(env).connect(out);
+        osc.start(t);
+        osc.stop(t + 0.15);"#,
+    ));
+}
+
+/// UC-02: soft background sound for the calm corner, synthesised from filtered noise
+/// ("rain", "wind" or "waves"); `None` stops it. Fades in and out so nothing starts abruptly.
+pub fn ambient(kind: Option<&str>) {
+    let kind = kind.unwrap_or("");
+    document::eval(&with_audio(&format!(
+        r#"const kind = '{kind}';
+        const {{ ctx, out }} = window.__auraOut();
+        const old = window.__auraAmbient;
+        if (old) {{
+            old.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
+            setTimeout(() => old.src.stop(), 1500);
+            window.__auraAmbient = null;
+        }}
+        if (kind) {{
+            // Two seconds of brown-ish noise, looped.
+            const len = ctx.sampleRate * 2;
+            const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+            const d = buf.getChannelData(0);
+            let last = 0;
+            for (let i = 0; i < len; i++) {{
+                last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+                d[i] = last * 3.5;
+            }}
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+            const filter = ctx.createBiquadFilter();
+            filter.type = kind === 'rain' ? 'highpass' : 'lowpass';
+            filter.frequency.value = kind === 'rain' ? 900 : kind === 'wind' ? 500 : 350;
+            const gain = ctx.createGain();
+            gain.gain.value = 0;
+            gain.gain.setTargetAtTime(0.35, ctx.currentTime, 0.8);
+            // Waves and wind rise and fall slowly (well under 1 Hz).
+            if (kind !== 'rain') {{
+                const lfo = ctx.createOscillator();
+                const depth = ctx.createGain();
+                lfo.frequency.value = kind === 'waves' ? 0.12 : 0.07;
+                depth.gain.value = 0.15;
+                lfo.connect(depth).connect(gain.gain);
+                lfo.start();
+            }}
+            src.connect(filter).connect(gain).connect(out);
+            src.start();
+            window.__auraAmbient = {{ src, gain }};
+        }}"#
+    )));
+}
+
 /// Reads `text` aloud in Vietnamese, replacing anything still being read.
 pub async fn speak(text: &str) -> Spoken {
     let mut eval = document::eval(
-        r#"const text = await dioxus.recv();
+        &r#"const text = await dioxus.recv();
         if (!window.speechSynthesis) { dioxus.send([false, false]); return; }
         const voices = speechSynthesis.getVoices();
         const vi = voices.find(v => v.lang.replace('_', '-').toLowerCase().startsWith('vi'));
         const u = new SpeechSynthesisUtterance(text);
+        const asked = performance.now();
+        u.onstart = () => window.__auraMark && window.__auraMark('tts-start', performance.now() - asked);
         u.lang = 'vi-VN';
+        u.volume = TTS_VOLUME;
         if (vi) u.voice = vi;
         speechSynthesis.cancel();
         speechSynthesis.speak(u);
         await new Promise(r => setTimeout(r, 400));
-        dioxus.send([voices.length === 0 || !!vi, speechSynthesis.speaking || speechSynthesis.pending]);"#,
+        dioxus.send([voices.length === 0 || !!vi, speechSynthesis.speaking || speechSynthesis.pending]);"#
+            .replace("TTS_VOLUME", &MAX_GAIN.to_string()),
     );
     let _ = eval.send(text.to_string());
     match eval.recv::<(bool, bool)>().await {

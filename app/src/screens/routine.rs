@@ -67,7 +67,7 @@ pub fn Routine() -> Element {
     let mut done: DoneToday = use_context();
     let session = auth::session(auth);
     let token = session.as_ref().map(|s| s.token.clone()).unwrap_or_default();
-    let child = session.map(|s| s.profile.child_name).unwrap_or_default(); // used by the done screen
+    let child = session.map(|s| s.profile.display_alias).unwrap_or_default(); // used by the done screen
 
     let mut period = use_signal(|| Period::Morning);
     let mut list = use_signal(Vec::<Activity>::new);

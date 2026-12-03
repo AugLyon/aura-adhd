@@ -140,7 +140,7 @@ pub fn StoryEdit(id: i64) -> Element {
         return rsx! {
             ParentShell { title: "Truyện cho bé", subtitle: SUBTITLE, tab: 1,
                 action: rsx! { button { class: "btn-outline block", onclick: move |_| nav.go_back(), "Quay lại" } },
-                if let Some(msg) = error() { p { class: "form-error", role: "alert", "{msg}" } } else { p { "Đang tải..." } }
+                if let Some(msg) = error() { p { class: "form-error", role: "alert", "{msg}" } } else { Loading {} }
             }
         };
     };

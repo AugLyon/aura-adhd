@@ -34,7 +34,7 @@ pub fn ParentShell(title: String, subtitle: String, tab: usize, action: Element,
                         img { src: POBI_HAPPY, alt: "" }
                         div {
                             h2 { "Hồ sơ của bé" }
-                            p { "{p.child_name} · {p.child_age} tuổi" }
+                            p { "{p.display_alias} · {p.age_band.label()}" }
                         }
                         button { class: "icon-btn", "aria-label": "Đăng xuất", onclick: move |_| auth::sign_out(auth),
                             Icon { src: ICON_LOGOUT, size: 22 }

@@ -230,7 +230,7 @@ pub fn ParentSchedule() -> Element {
                     p { "Đồng bộ từng bước và thời lượng với thời gian biểu của bé." }
                 }
             } else {
-                p { "Đang tải..." }
+                Loading {}
             }
         }
     }

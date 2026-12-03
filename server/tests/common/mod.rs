@@ -33,7 +33,7 @@ pub async fn call(app: &Router, method: &str, uri: &str, token: Option<&str>, bo
 }
 
 pub fn nam() -> Value {
-    json!({ "email": "me@aura.test", "password": "matkhau123", "child_name": "Bé Nam", "child_age": 5 })
+    json!({ "email": "me@aura.test", "password": "matkhau123", "display_alias": "Nam", "age_band": "BAND_3_5" })
 }
 
 /// Registers the default account and returns its token.

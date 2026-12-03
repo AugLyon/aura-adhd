@@ -143,7 +143,7 @@ fn Practice(token: String, stars: Signal<u32>) -> Element {
             }
             div { class: "stat-box",
                 div { p { "Hoàn thành" } h2 { "{QUESTIONS.len()}/{QUESTIONS.len()} câu" } }
-                div { p { "Bé nhận thêm" } h2 { "+1 Sao" } }
+                div { p { "Bé nhận thêm" } h2 { "+{EventKind::EmotionDone.stars()} Sao" } }
             }
             p { class: "kid-foot", "“Cảm ơn bé đã lắng nghe và thấu hiểu Pobi!”" }
             div { class: "spacer" }
@@ -198,7 +198,10 @@ fn Practice(token: String, stars: Signal<u32>) -> Element {
                     class: if q.solved && i == question.answer { "choice right" } else { "choice" },
                     key: "{i}",
                     disabled: q.solved || q.tried.contains(&i),
-                    onclick: move |_| { quiz.write().pick(i); },
+                    onclick: move |_| {
+                        native::wood_tap();
+                        quiz.write().pick(i);
+                    },
                     Icon { src: card_icon(icon), size: 24 }
                     span { class: "choice-label", "{label}" }
                     if q.solved && i == question.answer { span { class: "choice-check", "✓" } }
@@ -233,7 +236,7 @@ fn Shelf(stories: Signal<Option<Vec<StorySummary>>>, error: Signal<Option<String
             p { class: "form-error", role: "alert", "{msg}" }
         }
         match stories() {
-            None => rsx! { p { "Đang tải..." } },
+            None => rsx! { Loading {} },
             Some(list) if list.is_empty() => rsx! { p { class: "kid-foot", "Chưa có truyện nào. Nhờ bố mẹ tạo truyện cùng Pobi nhé." } },
             Some(list) => rsx! {
                 ul { class: "shelf",
@@ -338,7 +341,7 @@ pub fn StoryRead(id: i64) -> Element {
     let mut shelf: ShelfOpen = use_context();
     let session = auth::session(auth);
     let token = session.as_ref().map(|s| s.token.clone()).unwrap_or_default();
-    let child = session.map(|s| s.profile.child_name).unwrap_or_default();
+    let child = session.map(|s| s.profile.display_alias).unwrap_or_default();
 
     let mut story = use_signal(|| None::<Story>);
     let mut error = use_signal(|| None::<String>);
@@ -383,7 +386,7 @@ pub fn StoryRead(id: i64) -> Element {
                     header { class: "kid-bar",
                         button { class: "back-btn", "aria-label": "Quay lại", onclick: move |_| nav.go_back(), Icon { src: ICON_BACK, size: 20 } }
                     }
-                    if let Some(msg) = error() { p { class: "form-error", role: "alert", "{msg}" } } else { p { "Đang tải..." } }
+                    if let Some(msg) = error() { p { class: "form-error", role: "alert", "{msg}" } } else { Loading {} }
                 }
             }
         };

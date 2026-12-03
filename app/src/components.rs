@@ -168,6 +168,16 @@ pub fn NavBar() -> Element {
     }
 }
 
+/// NFR-PERF-04: shown while something loads. It fades in only after 300 ms, so quick loads never flash it.
+#[component]
+pub fn Loading() -> Element {
+    rsx! {
+        div { class: "shimmer", role: "status", "aria-label": "Đang tải",
+            span {} span {} span {}
+        }
+    }
+}
+
 /// Honey-jar timer: `level` 0.0 (empty) to 1.0 (full); CSS animates each change over one second.
 #[component]
 pub fn LiquidTimer(level: f64) -> Element {

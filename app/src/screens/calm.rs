@@ -101,6 +101,9 @@ impl Breath {
     }
 }
 
+/// Calm sounds: label, icon key, sound kind for [`native::ambient`].
+const AMBIENT: [(&str, &str, &str); 3] = [("Mưa rơi", "rainy", "rain"), ("Gió nhẹ", "leaf", "wind"), ("Sóng biển", "water", "waves")];
+
 const ICON_MIC: Asset = asset!("/assets/ionicons/mic.svg");
 const ICON_CIRCLE: Asset = asset!("/assets/ionicons/ellipse-outline.svg");
 
@@ -128,8 +131,10 @@ pub fn Calm() -> Element {
     let level = use_signal(|| SILENCE_DB);
     let mut hold = use_signal(|| false);
     let mut mic_ok = use_signal(|| true);
-    // shortcut: the sound choice is only remembered on screen; no audio files yet (see missing-assets.md), so nothing plays
     let mut sound = use_signal(|| 0usize);
+    // UC-02: the chosen sound plays while the child is here, and stops when they leave.
+    use_effect(move || native::ambient(Some(AMBIENT[sound()].2)));
+    use_drop(|| native::ambient(None));
     let mut stars = use_signal(|| None::<u32>);
 
     // None while we don't know yet whether the microphone explanation was shown before.
@@ -216,7 +221,7 @@ pub fn Calm() -> Element {
                 section { class: "sound-card",
                     p { "Âm thanh xoa dịu" }
                     div { class: "sound-pills", role: "radiogroup",
-                        for (i, (name, icon)) in [("Mưa rơi", "rainy"), ("Gió nhẹ", "leaf"), ("Sóng biển", "water")].into_iter().enumerate() {
+                        for (i, (name, icon, _)) in AMBIENT.into_iter().enumerate() {
                             button { class: if sound() == i { "active" } else { "" }, role: "radio", "aria-checked": "{sound() == i}", key: "{i}",
                                 onclick: move |_| sound.set(i),
                                 Icon { src: card_icon(icon), size: 14 }

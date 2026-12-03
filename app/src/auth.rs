@@ -64,6 +64,8 @@ pub async fn restore(mut auth: Signal<Auth>) {
 
 pub fn sign_in(mut auth: Signal<Auth>, session: Session) {
     save(Some(&session));
+    // Another account's saved data and unsent events must not carry over to this one.
+    spawn(crate::local::claim(session.profile.email.clone()));
     auth.set(Auth::LoggedIn(session));
 }
 
@@ -71,6 +73,7 @@ pub fn from_resp(resp: AuthResp) -> Session {
     Session { token: resp.token, profile: resp.profile }
 }
 
+/// Keeps the device database: after an expired session the same parent logs in again and the unsent events still go out.
 fn sign_out_local(mut auth: Signal<Auth>) {
     save(None);
     auth.set(Auth::LoggedOut);
@@ -78,8 +81,11 @@ fn sign_out_local(mut auth: Signal<Auth>) {
 
 pub async fn sign_out(auth: Signal<Auth>) {
     if let Some(s) = session(auth) {
+        // Send what the child did before the device forgets it.
+        crate::api::sync(&s.token).await;
         // Server-side cleanup is best effort; the device forgets the token either way.
         let _ = crate::api::logout(&s.token).await;
+        crate::local::clear().await;
     }
     sign_out_local(auth);
 }

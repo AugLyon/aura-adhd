@@ -1,10 +1,6 @@
 mod common;
 use common::*;
 
-fn labels(v: &Value) -> Vec<&str> {
-    v.as_array().unwrap().iter().map(|c| c["label"].as_str().unwrap()).collect()
-}
-
 #[tokio::test]
 async fn cards_cover_every_tab_with_six_each() {
     let app = setup().await;
@@ -21,19 +17,17 @@ async fn cards_cover_every_tab_with_six_each() {
 }
 
 #[tokio::test]
-async fn prediction_after_con_muon_matches_the_design() {
+async fn each_card_lists_what_usually_follows_in_order() {
     let app = setup().await;
     let token = register(&app).await;
-    let (_, p) = call(&app, "GET", "/api/v1/aac/predict?last=1", Some(&token), None).await;
-    assert_eq!(labels(&p), ["Nước", "Nữa", "Cảm ơn"]);
-
-    // A feeling offers "Giúp con"; a connecting word offers nothing; unknown ids are fine.
-    let (_, p) = call(&app, "GET", "/api/v1/aac/predict?last=8", Some(&token), None).await;
-    assert_eq!(labels(&p), ["Giúp con", "Cảm ơn"]);
-    let (_, p) = call(&app, "GET", "/api/v1/aac/predict?last=19", Some(&token), None).await;
-    assert!(labels(&p).is_empty());
-    let (s, p) = call(&app, "GET", "/api/v1/aac/predict?last=9999", Some(&token), None).await;
-    assert_eq!((s, labels(&p).len()), (StatusCode::OK, 0));
+    let (_, cards) = call(&app, "GET", "/api/v1/aac/cards", Some(&token), None).await;
+    let card = |id: i64| cards.as_array().unwrap().iter().find(|c| c["id"] == id).unwrap().clone();
+    let label = |id: &Value| card(id.as_i64().unwrap())["label"].as_str().unwrap().to_string();
+    let next = |id: i64| card(id)["next"].as_array().unwrap().iter().map(label).collect::<Vec<_>>();
+    // "Con muốn" → the design's suggestions; a feeling offers "Giúp con"; a connecting word offers nothing.
+    assert_eq!(next(1), ["Nước", "Nữa", "Cảm ơn"]);
+    assert_eq!(next(8), ["Giúp con", "Cảm ơn"]);
+    assert!(next(19).is_empty());
 }
 
 #[tokio::test]
@@ -51,5 +45,4 @@ async fn every_suggestion_points_at_a_real_card() {
 async fn aac_routes_need_login() {
     let app = setup().await;
     assert_eq!(call(&app, "GET", "/api/v1/aac/cards", None, None).await.0, StatusCode::UNAUTHORIZED);
-    assert_eq!(call(&app, "GET", "/api/v1/aac/predict?last=1", None, None).await.0, StatusCode::UNAUTHORIZED);
 }

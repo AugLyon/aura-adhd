@@ -1,11 +1,38 @@
 //! S1 Giao tiếp: pick up to 4 symbol cards, Pobi suggests the next word, the sentence is read aloud.
 use crate::auth::{self, use_auth};
 use crate::components::*;
-use crate::{api, native};
+use crate::{api, local, native};
 use dioxus::prelude::*;
 use shared::{AacCard, AacCategory, EventKind};
+use std::collections::HashMap;
 
 pub const MAX_CARDS: usize = 4;
+/// Suggestions shown under the sentence.
+const SUGGESTIONS: usize = 3;
+/// Starting count for the most likely follower in the card list; the next ones get one less, down to 1.
+const PRIOR: u32 = 3;
+
+/// Bigram with Laplace smoothing (REQ-02): P(next | last) = (count + 1) / (total + V), where count adds the
+/// card list's starting counts to what this child has said. Runs on the device, no network (NFR-PERF-03).
+/// Only cards with a count are offered: smoothing gives every card a little probability, not a reason to suggest it.
+pub fn predict(last: i64, cards: &[AacCard], said: &HashMap<(i64, i64), u32>) -> Vec<(AacCard, f64)> {
+    let Some(from) = cards.iter().find(|c| c.id == last) else { return vec![] };
+    let count = |next: i64| {
+        let prior = from.next.iter().position(|&n| n == next).map_or(0, |p| PRIOR.saturating_sub(p as u32).max(1));
+        prior + said.get(&(last, next)).copied().unwrap_or(0)
+    };
+    let total: u32 = cards.iter().map(|c| count(c.id)).sum();
+    let vocab = cards.len() as f64;
+    let mut scored: Vec<(AacCard, f64)> = cards
+        .iter()
+        .filter(|c| count(c.id) > 0)
+        .map(|c| (c.clone(), (count(c.id) as f64 + 1.0) / (total as f64 + vocab)))
+        .collect();
+    // Stable sort: equal scores keep the card list's order.
+    scored.sort_by(|a, b| b.1.total_cmp(&a.1));
+    scored.truncate(SUGGESTIONS);
+    scored
+}
 
 /// Adds `card` unless the sentence already has [`MAX_CARDS`]; returns whether it was added.
 pub fn add_card(sentence: &mut Vec<AacCard>, card: AacCard) -> bool {
@@ -81,8 +108,8 @@ pub fn Aac() -> Element {
     let mut cards = use_signal(Vec::<AacCard>::new);
     let mut sentence = use_signal(Vec::<AacCard>::new);
     let mut tab = use_signal(|| AacCategory::Needs);
-    let mut preds = use_signal(Vec::<AacCard>::new);
-    let mut thinking = use_signal(|| false);
+    // What this child has said before, kept on the device.
+    let mut said = use_signal(HashMap::<(i64, i64), u32>::new);
     let mut note = use_signal(|| None::<String>);
     let mut error = use_signal(|| None::<String>);
 
@@ -99,25 +126,7 @@ pub fn Aac() -> Element {
         }
     });
 
-    // Pobi's suggestions follow the last card; a slow answer for an older card is dropped.
-    let t = token.clone();
-    use_resource(move || {
-        let t = t.clone();
-        let last = sentence.read().last().map(|c| c.id);
-        async move {
-            let Some(id) = last else {
-                preds.set(vec![]);
-                thinking.set(false);
-                return;
-            };
-            thinking.set(true);
-            let list = api::aac_predict(&t, id).await.unwrap_or_default();
-            if sentence.peek().last().map(|c| c.id) == Some(id) {
-                preds.set(list);
-                thinking.set(false);
-            }
-        }
-    });
+    use_future(move || async move { said.set(local::aac_pairs().await) });
 
     let t = token.clone();
     let speak = move |_| {
@@ -134,6 +143,11 @@ pub fn Aac() -> Element {
             } else if !spoken.vietnamese_voice {
                 note.set(Some("Máy chưa có giọng đọc tiếng Việt, Pobi đang đọc bằng giọng khác.".into()));
             }
+            let ids: Vec<i64> = sentence.peek().iter().map(|c| c.id).collect();
+            local::add_aac_sentence(&ids).await;
+            for w in ids.windows(2) {
+                *said.write().entry((w[0], w[1])).or_default() += 1;
+            }
             let _ = api::post_event(&t, EventKind::AacSpoken, &text).await;
         }
     };
@@ -142,6 +156,7 @@ pub fn Aac() -> Element {
     let full = count >= MAX_CARDS;
     let emotion = sentence.read().iter().find(|c| c.category == AacCategory::Emotions).cloned();
     let shown: Vec<AacCard> = cards.read().iter().filter(|c| c.category == tab()).cloned().collect();
+    let preds: Vec<AacCard> = sentence.read().last().map_or(vec![], |c| predict(c.id, &cards.read(), &said.read()).into_iter().map(|(c, _)| c).collect());
 
     rsx! {
         div { class: "screen",
@@ -236,13 +251,11 @@ pub fn Aac() -> Element {
                         p { "Chọn một thẻ, Pobi sẽ gợi ý tiếp" }
                     } else if full {
                         p { "Câu đã đủ {MAX_CARDS} thẻ. Bấm Đọc to nhé!" }
-                    } else if thinking() {
-                        p { "Pobi đang gợi ý từ tiếp theo..." }
-                    } else if preds.read().is_empty() {
+                    } else if preds.is_empty() {
                         p { "Câu đã đủ ý. Bấm Đọc to nhé!" }
                     } else {
                         div { class: "pred-row",
-                            for c in preds.read().clone() {
+                            for c in preds {
                                 button { class: "pred-chip", key: "{c.id}",
                                     onclick: {
                                         let c = c.clone();
@@ -264,7 +277,52 @@ mod tests {
     use super::*;
 
     fn card(id: i64, label: &str) -> AacCard {
-        AacCard { id, category: AacCategory::Needs, label: label.into(), icon: "hand-left".into() }
+        AacCard { id, category: AacCategory::Needs, label: label.into(), icon: "hand-left".into(), next: vec![] }
+    }
+
+    /// The seeded cards that matter here: "Con muốn" → Nước, Nữa, Cảm ơn; Nước and Sữa → Nữa, Cảm ơn.
+    fn seeded() -> Vec<AacCard> {
+        let mut cards = vec![card(1, "Con muốn"), card(13, "Nước"), card(14, "Sữa"), card(19, "Nữa"), card(20, "Cảm ơn")];
+        cards[0].next = vec![13, 19, 20];
+        cards[1].next = vec![19, 20];
+        cards[2].next = vec![19, 20];
+        cards
+    }
+
+    fn labels(p: &[(AacCard, f64)]) -> Vec<&str> {
+        p.iter().map(|(c, _)| c.label.as_str()).collect()
+    }
+
+    #[test]
+    fn with_no_history_the_designed_suggestions_come_first() {
+        let cards = seeded();
+        let p = predict(1, &cards, &HashMap::new());
+        assert_eq!(labels(&p), ["Nước", "Nữa", "Cảm ơn"]);
+        // Laplace: (3+1) / (3+2+1 + 5 cards).
+        assert!((p[0].1 - 4.0 / 11.0).abs() < 1e-9);
+        assert!(predict(19, &cards, &HashMap::new()).is_empty());
+        assert!(predict(999, &cards, &HashMap::new()).is_empty());
+    }
+
+    #[test]
+    fn what_the_child_says_moves_up() {
+        let cards = seeded();
+        // "Con muốn sữa" said four times beats the starting counts.
+        let said = HashMap::from([((1, 14), 4)]);
+        let p = predict(1, &cards, &said);
+        assert_eq!(labels(&p), ["Sữa", "Nước", "Nữa"]);
+        let sum: f64 = p.iter().map(|(_, s)| s).sum();
+        assert!(sum < 1.0, "smoothing keeps some probability for unseen cards: {sum}");
+    }
+
+    #[test]
+    fn prediction_is_fast_enough_for_every_tap() {
+        // 300 cards, a history on every pair from card 1: still far under 15 ms (NFR-PERF-03).
+        let cards: Vec<AacCard> = (1..=300).map(|i| AacCard { next: (2..=10).collect(), ..card(i, "x") }).collect();
+        let said: HashMap<(i64, i64), u32> = (1..=300).map(|n| ((1, n), n as u32)).collect();
+        let start = std::time::Instant::now();
+        predict(1, &cards, &said);
+        assert!(start.elapsed() < std::time::Duration::from_millis(15), "{:?}", start.elapsed());
     }
 
     #[test]

@@ -1,12 +1,45 @@
 //! API types shared by `app` and `server`.
 use serde::{Deserialize, Serialize};
 
+/// The child's age group (NFR-SEC-02: no exact age is stored). AURA is for children aged 3 to 10.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum AgeBand {
+    #[serde(rename = "BAND_3_5")]
+    Band3To5,
+    #[default]
+    #[serde(rename = "BAND_6_10")]
+    Band6To10,
+}
+
+impl AgeBand {
+    pub const ALL: [AgeBand; 2] = [AgeBand::Band3To5, AgeBand::Band6To10];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AgeBand::Band3To5 => "BAND_3_5",
+            AgeBand::Band6To10 => "BAND_6_10",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|b| b.as_str() == s)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            AgeBand::Band3To5 => "3–5 tuổi",
+            AgeBand::Band6To10 => "6–10 tuổi",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RegisterReq {
     pub email: String,
     pub password: String,
-    pub child_name: String,
-    pub child_age: u8,
+    /// A nickname for the child, not their real name.
+    pub display_alias: String,
+    pub age_band: AgeBand,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -18,8 +51,12 @@ pub struct LoginReq {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Profile {
     pub email: String,
-    pub child_name: String,
-    pub child_age: u8,
+    /// `child_name` in sessions saved by older app versions, so an update doesn't log parents out.
+    #[serde(alias = "child_name")]
+    pub display_alias: String,
+    /// Missing from those old sessions until the next `/me` refreshes it.
+    #[serde(default)]
+    pub age_band: AgeBand,
 }
 
 /// Returned by register and login; `token` goes in `Authorization: Bearer <token>`.
@@ -143,6 +180,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn sessions_saved_by_older_apps_still_load() {
+        let old: Profile = serde_json::from_str(r#"{"email":"a@b.vn","child_name":"Bin","child_age":4}"#).unwrap();
+        assert_eq!((old.display_alias.as_str(), old.age_band), ("Bin", AgeBand::Band6To10));
+        let new: Profile = serde_json::from_str(r#"{"email":"a@b.vn","display_alias":"Bin","age_band":"BAND_3_5"}"#).unwrap();
+        assert_eq!(new.age_band, AgeBand::Band3To5);
+    }
+
+    #[test]
     fn durations_and_summary() {
         assert_eq!(format_duration(30), "30 giây");
         assert_eq!(format_duration(180), "3 phút");
@@ -200,13 +245,24 @@ impl EventKind {
     }
 }
 
+/// One item of the batch in POST /api/v1/events.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EventReq {
     pub kind: EventKind,
     /// Short context, e.g. the activity name.
     #[serde(default)]
     pub detail: String,
+    /// Made by the app when the event happens; the same id sent again is ignored (REQ-08 dedup).
+    #[serde(default)]
+    pub client_event_id: Option<String>,
+    /// Unix seconds when it happened on the device, so events synced later land on the right day.
+    #[serde(default)]
+    pub created_at: Option<i64>,
 }
+
+/// Parent gate: wrong PINs before the lock, and how long it lasts (REQ-07). Shared so the app's offline check matches the server.
+pub const PIN_MAX_ATTEMPTS: u8 = 5;
+pub const PIN_LOCK_SECS: u64 = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Stars {
@@ -279,6 +335,9 @@ pub struct AacCard {
     pub label: String,
     /// Image key; the app maps it to an icon.
     pub icon: String,
+    /// Card ids that usually come next, most likely first: the starting counts of the app's bigram model (REQ-02).
+    #[serde(default)]
+    pub next: Vec<i64>,
 }
 
 // ---------- social stories (truyện xã hội) ----------

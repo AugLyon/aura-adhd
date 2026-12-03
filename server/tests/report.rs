@@ -13,7 +13,7 @@ async fn report_counts_what_the_child_did_this_week() {
     assert_eq!(empty["day_labels"].as_array().unwrap().len(), 7);
 
     for kind in ["routine_activity_done", "routine_activity_done", "calm_done", "story_read", "aac_spoken"] {
-        call(&app, "POST", "/api/v1/events", Some(&token), Some(json!({ "kind": kind }))).await;
+        call(&app, "POST", "/api/v1/events", Some(&token), Some(json!([{ "kind": kind }]))).await;
     }
     // Something from three weeks ago must not count.
     sqlx::query("INSERT INTO events (user_id, kind, created_at) VALUES (1, 'calm_done', unixepoch() - 21 * 86400)").execute(&db).await.unwrap();
@@ -32,7 +32,7 @@ async fn report_counts_what_the_child_did_this_week() {
 async fn report_is_private_and_validates_the_timezone() {
     let app = setup().await;
     let token = register(&app).await;
-    call(&app, "POST", "/api/v1/events", Some(&token), Some(json!({ "kind": "calm_done" }))).await;
+    call(&app, "POST", "/api/v1/events", Some(&token), Some(json!([{ "kind": "calm_done" }]))).await;
 
     let mut other = nam();
     other["email"] = json!("other@aura.test");

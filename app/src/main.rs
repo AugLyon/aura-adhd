@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 
 mod api;
 mod auth;
+mod local;
 mod native;
 mod components;
 mod screens;
@@ -63,7 +64,18 @@ fn App() -> Element {
     use_context_provider(|| Signal::new(std::collections::HashSet::<String>::new())); // routine::DoneToday
     use_context_provider(|| Signal::new(false)); // stories::ShelfOpen
     use_future(move || auth::restore(auth));
-    use_effect(native::debounce_taps); // after the first render, once the page can run scripts
+    // Background sync (REQ-08): events recorded offline reach the server once it is reachable again.
+    use_future(move || async move {
+        loop {
+            if let Some(s) = auth::session(auth) {
+                api::sync(&s.token).await;
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+        }
+    });
+    // After the first render, once the page can run scripts.
+    use_effect(native::debounce_taps);
+    use_effect(native::perf_hooks);
 
     rsx! {
         // Asset URLs are hashed at build time, so the @font-face rules are written here instead of in main.css.

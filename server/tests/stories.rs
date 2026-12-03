@@ -65,7 +65,7 @@ async fn drafts_can_be_deleted_and_finished_stories_are_marked_read() {
 
     let (_, list) = call(&app, "GET", "/api/v1/stories", Some(&token), None).await;
     let sample = list[0]["id"].as_i64().unwrap();
-    let (_, st) = call(&app, "POST", "/api/v1/events", Some(&token), Some(json!({ "kind": "story_read", "detail": sample.to_string() }))).await;
+    let (_, st) = call(&app, "POST", "/api/v1/events", Some(&token), Some(json!([{ "kind": "story_read", "detail": sample.to_string() }]))).await;
     assert_eq!(st["stars"], 1);
     let (_, list) = call(&app, "GET", "/api/v1/stories", Some(&token), None).await;
     assert_eq!(list[0]["read"], true);

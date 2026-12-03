@@ -6,8 +6,8 @@ use axum::Json;
 use shared::{PinReq, PinStatus};
 use sqlx::SqlitePool;
 
-pub const MAX_ATTEMPTS: i64 = 5;
-pub const LOCK_SECS: i64 = 60;
+pub const MAX_ATTEMPTS: i64 = shared::PIN_MAX_ATTEMPTS as i64;
+pub const LOCK_SECS: i64 = shared::PIN_LOCK_SECS as i64;
 
 fn check_format(pin: &str) -> Result<(), ApiError> {
     if pin.len() == 4 && pin.bytes().all(|b| b.is_ascii_digit()) {

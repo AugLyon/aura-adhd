@@ -10,7 +10,7 @@
   --primary: #745e54;
   --text: #3b312b;
   --text-2: #6e5e55;
-  --on-action: #ffffff;
+  --on-action: #f8f6f2; /* NFR-SENS-02: no pure white; the slide wins over the Figma token */
 
   --h1: 24px;
   --h2: 16px;
@@ -755,3 +755,15 @@ p { font-size: var(--p); color: var(--text-2); }
 .screen-body:is(.kid, .aac, .calm) ~ .gate-actions .swipe { height: 88px; }
 .screen-body:is(.kid, .aac, .calm) ~ .gate-actions .swipe-knob { width: 72px; height: 72px; }
 .screen-body:is(.kid, .aac, .calm) ~ .gate-actions .swipe-hint { left: 88px; }
+.chips.age-band { grid-template-columns: repeat(2, 1fr); }
+
+/* NFR-PERF-04: loading shimmer, invisible for the first 300 ms; the sweep is slow (0.67 Hz, NFR-SENS-01) */
+.shimmer { display: flex; flex-direction: column; gap: 12px; opacity: 0; animation: shimmer-in .2s var(--ease) .3s forwards; }
+.shimmer span {
+  height: 72px; border-radius: var(--radius);
+  background: linear-gradient(90deg, var(--nude) 0%, var(--ivory-light) 50%, var(--nude) 100%) 0 0 / 200% 100%;
+  animation: shimmer-sweep 1.5s var(--ease) infinite;
+}
+@keyframes shimmer-in { to { opacity: 1; } }
+@keyframes shimmer-sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .shimmer { animation: none; opacity: 1; } .shimmer span { animation: none; } }
