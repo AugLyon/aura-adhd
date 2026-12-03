@@ -1,4 +1,4 @@
-//! Parent gate PIN: 4 digits, locked for 5 minutes after 5 wrong tries.
+//! Parent gate PIN: 4 digits, locked for 60 seconds after 5 wrong tries.
 use crate::{bad_request, hash_secret, verify_secret, ApiError, AuthUser};
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -7,7 +7,7 @@ use shared::{PinReq, PinStatus};
 use sqlx::SqlitePool;
 
 pub const MAX_ATTEMPTS: i64 = 5;
-pub const LOCK_SECS: i64 = 5 * 60;
+pub const LOCK_SECS: i64 = 60;
 
 fn check_format(pin: &str) -> Result<(), ApiError> {
     if pin.len() == 4 && pin.bytes().all(|b| b.is_ascii_digit()) {

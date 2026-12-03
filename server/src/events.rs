@@ -23,12 +23,11 @@ pub async fn stars(State(db): State<SqlitePool>, user: AuthUser) -> Result<Json<
 }
 
 async fn count_stars(db: &SqlitePool, user_id: i64) -> Result<Stars, ApiError> {
-    let kinds = EventKind::STAR_KINDS.map(EventKind::as_str);
-    let marks = vec!["?"; kinds.len()].join(", ");
-    let sql = format!("SELECT count(*) FROM events WHERE user_id = ? AND kind IN ({marks})");
-    let mut query = sqlx::query_scalar::<_, i64>(&sql).bind(user_id);
-    for kind in kinds {
-        query = query.bind(kind);
-    }
-    Ok(Stars { stars: query.fetch_one(db).await? as u32 })
+    let counts: Vec<(String, i64)> =
+        sqlx::query_as("SELECT kind, count(*) FROM events WHERE user_id = ? GROUP BY kind").bind(user_id).fetch_all(db).await?;
+    let stars = counts
+        .iter()
+        .filter_map(|(kind, n)| EventKind::ALL.iter().find(|k| k.as_str() == kind).map(|k| k.stars() * *n as u32))
+        .sum();
+    Ok(Stars { stars })
 }

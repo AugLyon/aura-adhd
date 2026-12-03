@@ -18,6 +18,8 @@
   --radius: 20px;
   --radius-sm: 12px;
   --gap: 16px;
+  /* Monotonic easing for every motion (NFR-SENS-01): no overshoot, no bounce. */
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -458,15 +460,20 @@ p { font-size: var(--p); color: var(--text-2); }
   color: var(--text-2); font: inherit; font-size: 14px; font-weight: 600;
 }
 .cat-tab.active { border-color: var(--primary); background: var(--primary); color: var(--on-action); }
-.aac-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.aac-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); }
 .aac-card {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   min-height: 117px; padding: 8px;
   border: 1px solid var(--stone); border-radius: var(--radius); background: var(--ivory-light);
   color: var(--text); font: inherit; font-size: 14px; font-weight: 600; text-align: center;
 }
-.aac-card:active { background: var(--nude); }
-.aac-card:disabled { opacity: .45; }
+.aac-card { transition: transform .12s var(--ease); }
+.aac-card:active { background: var(--nude); transform: scale(1.05); }
+.aac-card.dim { opacity: .45; }
+.aac-card.dim:active { transform: none; }
+/* No image for this card's icon key: the word alone, larger */
+.aac-card.text-only { font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .aac-card, .aac-card:active { transition: none; transform: none; } }
 .aac-pic { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--nude); color: var(--primary); }
 .predict { padding: 12px; border-radius: var(--radius); background: var(--rose-light); min-height: 80px; }
 .predict h3 { font-size: 13px; font-weight: 600; }
@@ -548,7 +555,7 @@ p { font-size: var(--p); color: var(--text-2); }
 .jar-honey {
   position: absolute; left: 0; right: 0; bottom: 0;
   background: linear-gradient(#f3c768, #e2a33f);
-  transition: height 1s linear;
+  transition: height 1s linear; /* tracks a value updated every second: easing each update would pulse */
 }
 .jar-shine { position: absolute; left: 12px; top: 24px; width: 5px; height: 48px; border-radius: 3px; background: rgba(255, 255, 255, .8); }
 .bubble { position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .6); }
@@ -598,9 +605,9 @@ p { font-size: var(--p); color: var(--text-2); }
   background: radial-gradient(circle at 32% 30%, #fff 0, var(--rose-light) 30%, var(--rose) 100%);
   box-shadow: inset -8px -10px 24px rgba(116, 94, 84, .18);
   transform: scale(var(--s, .5));
-  transition: transform .1s linear;
+  transition: transform .1s linear; /* follows the breath every 100 ms */
 }
-.big-bubble.pop { animation: pop .7s ease-out forwards; }
+.big-bubble.pop { animation: pop .7s var(--ease) forwards; }
 @keyframes pop { 0% { transform: scale(1); opacity: 1; } 60% { transform: scale(1.25); opacity: .6; } 100% { transform: scale(1.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .big-bubble { transition: none; } .big-bubble.pop { animation: none; opacity: .3; } }
 .calm-panel { width: 100%; padding: 12px 16px; border-radius: 16px; background: var(--ivory-light); border: 1px solid var(--stone); }
@@ -726,3 +733,25 @@ p { font-size: var(--p); color: var(--text-2); }
   radial-gradient(circle, #e8b04f 0 2px, transparent 3px), radial-gradient(circle, #e8b04f 0 1.5px, transparent 2.5px);
   background-size: 90px 110px, 140px 170px; background-position: 12px 30px, 60px 90px; }
 .cat-tab { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Calm Corner: hold-to-exit fills while pressed; microphone explanation sheet */
+.back-btn.hold-exit { position: relative; overflow: hidden; touch-action: none; -webkit-touch-callout: none; }
+.back-btn.hold-exit::after { content: ""; position: absolute; inset: auto 0 0 0; height: 0; background: var(--primary); opacity: .25; }
+.back-btn.hold-exit.holding::after { height: 100%; transition: height 1s var(--ease); }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: end center; background: rgb(0 0 0 / .35); }
+.sheet { width: 100%; max-width: 480px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 20px 32px; border-radius: 24px 24px 0 0; background: var(--ivory-light); text-align: center; }
+.sheet img { width: 88px; }
+.sheet h3 { font-size: 18px; font-weight: 700; color: var(--primary); }
+@media (prefers-reduced-motion: reduce) { .back-btn.hold-exit.holding::after { transition: none; } }
+
+/* Child screens (REQ-01, NFR-SENS-04): every touch target at least 72px tall (1 CSS px = 1 dp in the WebView)
+   and 16px between targets. Parent screens keep the Figma sizes. */
+.screen-body:is(.kid, .aac, .calm) :is(button, [role=button]):not(.slot-x),
+.screen-body:is(.kid, .aac, .calm) ~ .gate-actions button { min-height: 72px; }
+.screen-body:is(.kid, .aac, .calm) .back-btn,
+.screen-body.aac .icon-outline { width: 72px; height: 72px; }
+.screen-body:is(.kid, .aac, .calm) :is(.slots, .sentence-actions, .cat-tabs, .pred-row, .sound-pills, .kid-list, .chips:not(.segmented)),
+.screen-body:is(.kid, .aac, .calm) ~ .gate-actions { gap: var(--gap); }
+.screen-body:is(.kid, .aac, .calm) ~ .gate-actions .swipe { height: 88px; }
+.screen-body:is(.kid, .aac, .calm) ~ .gate-actions .swipe-knob { width: 72px; height: 72px; }
+.screen-body:is(.kid, .aac, .calm) ~ .gate-actions .swipe-hint { left: 88px; }

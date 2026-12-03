@@ -28,9 +28,14 @@ pub fn sentence_text(sentence: &[AacCard]) -> String {
 
 const ICON_TRASH: Asset = asset!("/assets/ionicons/trash-outline.svg");
 
-/// Card image for an icon key stored on the server.
+/// Image for an icon key the app ships; a placeholder for any other key.
 pub fn card_icon(key: &str) -> Asset {
-    match key {
+    known_icon(key).unwrap_or(asset!("/assets/ionicons/help-outline.svg"))
+}
+
+/// Card image for an icon key stored on the server; `None` for a key the app has no image for (shown as a text card).
+pub fn known_icon(key: &str) -> Option<Asset> {
+    Some(match key {
         "hand-left" => asset!("/assets/ionicons/hand-left-outline.svg"),
         "thumbs-down" => asset!("/assets/ionicons/thumbs-down-outline.svg"),
         "help-buoy" => asset!("/assets/ionicons/help-buoy-outline.svg"),
@@ -63,8 +68,8 @@ pub fn card_icon(key: &str) -> Asset {
         "paw" => asset!("/assets/ionicons/paw-outline.svg"),
         "musical-notes" => asset!("/assets/ionicons/musical-notes-outline.svg"),
         "flower" => asset!("/assets/ionicons/flower-outline.svg"),
-        _ => asset!("/assets/ionicons/help-outline.svg"),
-    }
+        _ => return None,
+    })
 }
 
 #[component]
@@ -161,7 +166,7 @@ pub fn Aac() -> Element {
                                 if let Some(c) = sentence.read().get(i).cloned() {
                                     button { class: "slot filled", key: "{i}", "aria-label": "Gỡ thẻ {c.label}",
                                         onclick: move |_| { sentence.write().remove(i); note.set(None); },
-                                        Icon { src: card_icon(&c.icon), size: 26 }
+                                        if let Some(src) = known_icon(&c.icon) { Icon { src, size: 26 } }
                                         span { "{c.label}" }
                                         span { class: "slot-x", Icon { src: ICON_CLOSE, size: 12 } }
                                     }
@@ -199,12 +204,18 @@ pub fn Aac() -> Element {
                 }
                 div { class: "aac-grid",
                     for c in shown {
-                        button { class: "aac-card", key: "{c.id}", disabled: full,
+                        // Not disabled when the sentence is full: a 5th tap gets a haptic nudge instead (REQ-01).
+                        button { class: if full { "aac-card dim" } else if known_icon(&c.icon).is_none() { "aac-card text-only" } else { "aac-card" },
+                            key: "{c.id}", "aria-disabled": "{full}",
                             onclick: {
                                 let c = c.clone();
-                                move |_| { add_card(&mut sentence.write(), c.clone()); note.set(None); }
+                                move |_| {
+                                    if add_card(&mut sentence.write(), c.clone()) { note.set(None); } else { native::nudge(); }
+                                }
                             },
-                            span { class: "aac-pic", Icon { src: card_icon(&c.icon), size: 32 } }
+                            if let Some(src) = known_icon(&c.icon) {
+                                span { class: "aac-pic", Icon { src, size: 32 } }
+                            }
                             "{c.label}"
                         }
                     }
@@ -265,6 +276,12 @@ mod tests {
         assert!(!add_card(&mut s, card(9, "y")));
         assert_eq!(s.len(), MAX_CARDS);
         assert!(s.iter().all(|c| c.label == "x"));
+    }
+
+    #[test]
+    fn unknown_icon_keys_become_text_cards() {
+        assert!(known_icon("water").is_some());
+        assert!(known_icon("not-shipped").is_none());
     }
 
     #[test]

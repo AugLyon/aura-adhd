@@ -63,12 +63,25 @@ fn App() -> Element {
     use_context_provider(|| Signal::new(std::collections::HashSet::<String>::new())); // routine::DoneToday
     use_context_provider(|| Signal::new(false)); // stories::ShelfOpen
     use_future(move || auth::restore(auth));
+    use_effect(native::debounce_taps); // after the first render, once the page can run scripts
 
     rsx! {
         // Asset URLs are hashed at build time, so the @font-face rules are written here instead of in main.css.
         style { "@font-face {{ font-family: 'Lexend'; font-weight: 400; src: url({LEXEND_REGULAR}); }} @font-face {{ font-family: 'Lexend'; font-weight: 600; src: url({LEXEND_SEMIBOLD}); }} @font-face {{ font-family: 'Lexend'; font-weight: 700; src: url({LEXEND_BOLD}); }}" }
         document::Stylesheet { href: MAIN_CSS }
-        Router::<Route> {}
+        // NFR-REL-02: a screen that returns an error shows this instead of a blank page. Panics are not caught here.
+        ErrorBoundary {
+            handle_error: |errors: ErrorContext| rsx! {
+                div { class: "screen",
+                    div { class: "screen-body gate", role: "alert",
+                        h2 { "Có lỗi xảy ra" }
+                        p { "Pobi gặp trục trặc nhỏ. Bạn thử lại nhé." }
+                        button { class: "btn-primary block", onclick: move |_| errors.clear_errors(), "Thử lại" }
+                    }
+                }
+            },
+            Router::<Route> {}
+        }
     }
 }
 

@@ -38,6 +38,6 @@ pub fn nam() -> Value {
 
 /// Registers the default account and returns its token.
 pub async fn register(app: &Router) -> String {
-    let (_, reg) = call(app, "POST", "/api/auth/register", None, Some(nam())).await;
+    let (_, reg) = call(app, "POST", "/api/v1/auth/register", None, Some(nam())).await;
     reg["token"].as_str().unwrap().to_string()
 }

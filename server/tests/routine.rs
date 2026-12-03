@@ -1,7 +1,7 @@
 mod common;
 use common::*;
 
-const MORNING: &str = "/api/routine?period=morning";
+const MORNING: &str = "/api/v1/routine?period=morning";
 
 #[tokio::test]
 async fn new_account_gets_the_sample_routine() {
@@ -15,7 +15,7 @@ async fn new_account_gets_the_sample_routine() {
     let brush: u64 = list[1]["steps"].as_array().unwrap().iter().map(|s| s["duration_secs"].as_u64().unwrap()).sum();
     assert_eq!(brush, 180);
 
-    let (_, noon) = call(&app, "GET", "/api/routine?period=noon", Some(&token), None).await;
+    let (_, noon) = call(&app, "GET", "/api/v1/routine?period=noon", Some(&token), None).await;
     assert_eq!(noon.as_array().unwrap().len(), 2);
 }
 
@@ -40,7 +40,7 @@ async fn put_replaces_the_period_and_keeps_order() {
     assert_eq!(again[3]["name"], "Ăn sáng");
 
     // Other periods are untouched.
-    let (_, evening) = call(&app, "GET", "/api/routine?period=evening", Some(&token), None).await;
+    let (_, evening) = call(&app, "GET", "/api/v1/routine?period=evening", Some(&token), None).await;
     assert_eq!(evening.as_array().unwrap().len(), 3);
 
     // Empty list clears the period.
@@ -79,12 +79,12 @@ async fn routine_is_private_and_needs_a_valid_period() {
     let app = setup().await;
     let token = register(&app).await;
     assert_eq!(call(&app, "GET", MORNING, None, None).await.0, StatusCode::UNAUTHORIZED);
-    assert_eq!(call(&app, "GET", "/api/routine?period=night", Some(&token), None).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(call(&app, "GET", "/api/v1/routine?period=night", Some(&token), None).await.0, StatusCode::BAD_REQUEST);
 
     // A second family does not see or change the first one's routine.
     let mut other = nam();
     other["email"] = json!("other@aura.test");
-    let (_, reg) = call(&app, "POST", "/api/auth/register", None, Some(other)).await;
+    let (_, reg) = call(&app, "POST", "/api/v1/auth/register", None, Some(other)).await;
     let other_token = reg["token"].as_str().unwrap();
     call(&app, "PUT", MORNING, Some(other_token), Some(json!([]))).await;
     let (_, mine) = call(&app, "GET", MORNING, Some(&token), None).await;

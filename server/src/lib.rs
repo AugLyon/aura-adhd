@@ -9,23 +9,23 @@ use shared::{ApiErrorBody, AuthResp, LoginReq, Profile, RegisterReq};
 use sqlx::SqlitePool;
 
 pub fn app(db: SqlitePool) -> Router {
-    Router::new()
-        .route("/api/auth/register", post(register))
-        .route("/api/auth/login", post(login))
-        .route("/api/auth/logout", post(logout))
-        .route("/api/me", get(me))
-        .route("/api/parent/pin", get(pin::status).put(pin::set))
-        .route("/api/parent/verify-pin", post(pin::verify))
-        .route("/api/routine", get(routine::get).put(routine::put))
-        .route("/api/aac/cards", get(aac::cards))
-        .route("/api/aac/predict", get(aac::predict))
-        .route("/api/stories", get(stories::list).post(stories::create))
-        .route("/api/stories/{id}", get(stories::get).put(stories::update).delete(stories::delete))
-        .route("/api/stories/{id}/approve", post(stories::approve))
-        .route("/api/report/weekly", get(report::weekly))
-        .route("/api/events", post(events::post))
-        .route("/api/stars", get(events::stars))
-        .with_state(db)
+    let api = Router::new()
+        .route("/auth/register", post(register))
+        .route("/auth/login", post(login))
+        .route("/auth/logout", post(logout))
+        .route("/me", get(me))
+        .route("/parent/pin", get(pin::status).put(pin::set))
+        .route("/parent/verify-pin", post(pin::verify))
+        .route("/routine", get(routine::get).put(routine::put))
+        .route("/aac/cards", get(aac::cards))
+        .route("/aac/predict", get(aac::predict))
+        .route("/stories", get(stories::list).post(stories::create))
+        .route("/stories/{id}", get(stories::get).put(stories::update).delete(stories::delete))
+        .route("/stories/{id}/approve", post(stories::approve))
+        .route("/report/weekly", get(report::weekly))
+        .route("/events", post(events::post))
+        .route("/stars", get(events::stars));
+    Router::new().nest("/api/v1", api).with_state(db)
 }
 
 mod aac;

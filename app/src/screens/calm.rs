@@ -10,13 +10,18 @@ use std::time::Duration;
 pub const ROUNDS: usize = 3;
 const INHALE_SECS: f64 = 4.0;
 /// Seconds of steady breath that fill the bubble.
-const BLOW_TARGET_SECS: f64 = 3.0;
-/// How far above the room's background loudness a breath must be; the background is measured while breathing in.
-const BLOW_MARGIN: f64 = 0.25;
-const MIN_THRESHOLD: f64 = 0.25;
-const MAX_THRESHOLD: f64 = 0.95;
+const BLOW_TARGET_SECS: f64 = 1.5;
+/// Loudness is in dBFS (0 = loudest the mic reports). What the mic sends for silence or no signal.
+const SILENCE_DB: f64 = -100.0;
+/// How many dB above the room's background loudness a breath must be; the background is measured while breathing in.
+const BLOW_MARGIN_DB: f64 = 6.0;
+/// Same limits as the earlier linear calibration (0.25 and 0.95 of RMS×6) on test phones.
+const MIN_THRESHOLD_DB: f64 = -28.0;
+const MAX_THRESHOLD_DB: f64 = -16.0;
 /// Loudness used while the "hold the button" fallback is pressed: always above the threshold.
-const HOLD_LEVEL: f64 = 1.0;
+const HOLD_LEVEL: f64 = 0.0;
+/// Set once the child's parent has read why the microphone is needed, so the explanation shows before the system prompt only.
+const RATIONALE_KEY: &str = "aura.micRationale";
 const POP_SECS: f64 = 1.8;
 const TICK_MS: u64 = 100;
 
@@ -42,15 +47,15 @@ pub struct Breath {
 
 impl Breath {
     pub fn new() -> Self {
-        Breath { round: 0, phase: Phase::Inhale(0.0), base: 0.0 }
+        Breath { round: 0, phase: Phase::Inhale(0.0), base: SILENCE_DB }
     }
 
     /// Loudness that counts as blowing.
     pub fn threshold(self) -> f64 {
-        (self.base + BLOW_MARGIN).clamp(MIN_THRESHOLD, MAX_THRESHOLD)
+        (self.base + BLOW_MARGIN_DB).clamp(MIN_THRESHOLD_DB, MAX_THRESHOLD_DB)
     }
 
-    /// Advances by `dt` seconds with microphone `level` (0 to 1).
+    /// Advances by `dt` seconds with microphone `level` in dBFS.
     pub fn tick(mut self, level: f64, dt: f64) -> Self {
         let phase = match self.phase {
             Phase::Inhale(t) => {
@@ -99,15 +104,16 @@ impl Breath {
 const ICON_MIC: Asset = asset!("/assets/ionicons/mic.svg");
 const ICON_CIRCLE: Asset = asset!("/assets/ionicons/ellipse-outline.svg");
 
-/// Feeds microphone loudness into `level`; the JS side keeps running until stop_mic().
+/// Feeds microphone loudness into `level`; the JS side keeps running until stop_mic() or its 30 s cap.
 async fn listen(mut level: Signal<f64>, mut mic_ok: Signal<bool>) {
     let mut mic = native::start_mic();
-    while let Ok(v) = mic.recv::<f64>().await {
-        if v < 0.0 {
-            mic_ok.set(false);
-            level.set(0.0);
-        } else {
-            level.set(v);
+    while let Ok(v) = mic.recv::<Option<f64>>().await {
+        match v {
+            Some(db) => level.set(db),
+            None => {
+                mic_ok.set(false);
+                level.set(SILENCE_DB);
+            }
         }
     }
 }
@@ -119,14 +125,25 @@ pub fn Calm() -> Element {
     let token = auth::session(auth).map(|s| s.token).unwrap_or_default();
 
     let mut state = use_signal(Breath::new);
-    let level = use_signal(|| 0.0f64);
+    let level = use_signal(|| SILENCE_DB);
     let mut hold = use_signal(|| false);
     let mut mic_ok = use_signal(|| true);
     // shortcut: the sound choice is only remembered on screen; no audio files yet (see missing-assets.md), so nothing plays
     let mut sound = use_signal(|| 0usize);
     let mut stars = use_signal(|| None::<u32>);
 
-    use_future(move || listen(level, mic_ok));
+    // None while we don't know yet whether the microphone explanation was shown before.
+    let mut rationale = use_signal(|| None::<bool>);
+    let mut exit_press = use_signal(|| 0u32);
+    let mut exit_held = use_signal(|| false);
+
+    use_future(move || async move {
+        let seen = document::eval(&format!("return localStorage.getItem('{RATIONALE_KEY}')")).await.ok().is_some_and(|v| !v.is_null());
+        rationale.set(Some(!seen));
+        if seen {
+            listen(level, mic_ok).await;
+        }
+    });
     use_drop(native::stop_mic);
 
     // The game clock.
@@ -136,12 +153,20 @@ pub fn Calm() -> Element {
         async move {
             loop {
                 tokio::time::sleep(Duration::from_millis(TICK_MS)).await;
+                // The game waits while the microphone explanation is on screen.
+                if rationale() != Some(false) {
+                    continue;
+                }
                 let now = state.peek().to_owned();
                 // Holding the button counts as blowing, but never as background noise while breathing in.
                 let l = if hold() && !matches!(now.phase, Phase::Inhale(_)) { HOLD_LEVEL } else { level() };
                 let next = now.tick(l, TICK_MS as f64 / 1000.0);
                 if next != now {
                     state.set(next);
+                }
+                // The hold button disappears when the bubble pops, so its pointerup never comes.
+                if !matches!(next.phase, Phase::Exhale(_)) && *hold.peek() {
+                    hold.set(false);
                 }
                 if next.done() && !now.done() {
                     native::stop_mic();
@@ -167,7 +192,23 @@ pub fn Calm() -> Element {
         div { class: "screen",
             div { class: if popping || s.done() { "screen-body calm sparkle" } else { "screen-body calm" },
                 header { class: "kid-bar",
-                    button { class: "back-btn", "aria-label": "Quay lại", onclick: move |_| nav.go_back(),
+                    // Hold 1 s to leave, so a stray tap doesn't end the calm-down; the system Back key still works.
+                    button { class: if exit_held() { "back-btn hold-exit holding" } else { "back-btn hold-exit" },
+                        "aria-label": "Giữ 1 giây để quay lại",
+                        onpointerdown: move |_| {
+                            let press = exit_press() + 1;
+                            exit_press.set(press);
+                            exit_held.set(true);
+                            spawn(async move {
+                                tokio::time::sleep(Duration::from_secs(1)).await;
+                                if exit_held() && exit_press() == press {
+                                    nav.go_back();
+                                }
+                            });
+                        },
+                        onpointerup: move |_| exit_held.set(false),
+                        onpointerleave: move |_| exit_held.set(false),
+                        onpointercancel: move |_| exit_held.set(false),
                         Icon { src: ICON_BACK, size: 20 }
                     }
                     h2 { "GÓC BÌNH YÊN" }
@@ -217,6 +258,26 @@ pub fn Calm() -> Element {
                         }
                     }
                 }
+            }
+            if rationale() == Some(true) {
+                div { class: "sheet-backdrop",
+                    div { class: "sheet", role: "dialog", "aria-modal": "true", "aria-labelledby": "mic-why",
+                        img { src: POBI_LISTENING, alt: "" }
+                        h3 { id: "mic-why", "Pobi cần nghe bé thổi" }
+                        p { "AURA dùng micro để quả bóng to lên khi bé thổi. Âm thanh không được ghi lại hay gửi đi. Micro tự tắt sau 30 giây." }
+                        button { class: "btn-primary block", onclick: move |_| {
+                            document::eval(&format!("localStorage.setItem('{RATIONALE_KEY}', '1')"));
+                            rationale.set(Some(false));
+                            spawn(listen(level, mic_ok));
+                        }, "Tiếp tục" }
+                        button { class: "link center", onclick: move |_| {
+                            mic_ok.set(false);
+                            rationale.set(Some(false));
+                        }, "Không dùng micro" }
+                    }
+                }
+            }
+            footer { class: "gate-actions",
                 if matches!(s.phase, Phase::Exhale(_)) {
                     // Also the way in for a child who can't blow, or a phone without a microphone.
                     button { class: "link center hold",
@@ -227,8 +288,6 @@ pub fn Calm() -> Element {
                         if mic_ok() { "Hoặc giữ nút này để thở ra" } else { "Không dùng được micro. Giữ nút này để thở ra" }
                     }
                 }
-            }
-            footer { class: "gate-actions",
                 if s.done() {
                     button { class: "btn-outline block", onclick: move |_| { nav.replace(Route::Home {}); }, "Về với bé" }
                     button { class: "link center", onclick: move |_| {
@@ -247,6 +306,10 @@ pub fn Calm() -> Element {
 mod tests {
     use super::*;
 
+    const QUIET: f64 = SILENCE_DB;
+    /// A gentle breath on a test phone.
+    const BLOW: f64 = -20.0;
+
     fn run(mut b: Breath, level: f64, secs: f64) -> Breath {
         for _ in 0..(secs * 10.0).round() as usize {
             b = b.tick(level, 0.1);
@@ -256,47 +319,47 @@ mod tests {
 
     #[test]
     fn inhale_then_exhale_after_four_seconds() {
-        let b = run(Breath::new(), 0.0, 3.5);
+        let b = run(Breath::new(), QUIET, 3.5);
         assert!(matches!(b.phase, Phase::Inhale(_)));
-        let b = run(b, 0.0, 0.6);
+        let b = run(b, QUIET, 0.6);
         assert!(matches!(b.phase, Phase::Exhale(_)));
     }
 
     #[test]
     fn steady_blowing_fills_and_pops_the_bubble() {
-        let b = run(Breath::new(), 0.0, INHALE_SECS);
-        let half = run(b, 0.5, BLOW_TARGET_SECS / 2.0);
+        let b = run(Breath::new(), QUIET, INHALE_SECS);
+        let half = run(b, BLOW, BLOW_TARGET_SECS / 2.0);
         assert!(matches!(half.phase, Phase::Exhale(_)));
         assert!(half.bubble() > b.bubble());
-        let popped = run(half, 0.5, BLOW_TARGET_SECS / 2.0 + 0.2);
+        let popped = run(half, BLOW, BLOW_TARGET_SECS / 2.0 + 0.2);
         assert!(matches!(popped.phase, Phase::Pop(_)));
     }
 
     #[test]
     fn silence_never_fills_it_and_a_pause_only_costs_a_little() {
-        let b = run(Breath::new(), 0.0, INHALE_SECS);
-        assert!(matches!(run(b, 0.1, 30.0).phase, Phase::Exhale(b) if b == 0.0));
-        let blown = run(b, 0.5, 2.0);
-        let paused = run(blown, 0.0, 1.0);
-        assert!(matches!(paused.phase, Phase::Exhale(x) if x > 1.0 && x < 2.0));
+        let b = run(Breath::new(), QUIET, INHALE_SECS);
+        assert!(matches!(run(b, -40.0, 30.0).phase, Phase::Exhale(b) if b == 0.0));
+        let blown = run(b, BLOW, 1.0);
+        let paused = run(blown, QUIET, 0.4);
+        assert!(matches!(paused.phase, Phase::Exhale(x) if x > 0.5 && x < 1.0), "{paused:?}");
     }
 
     #[test]
     fn noisy_room_is_measured_while_breathing_in() {
-        // Background loudness 0.4 would pass a fixed 0.25 threshold and fill the bubble by itself.
-        let b = run(Breath::new(), 0.4, INHALE_SECS);
-        assert!(b.threshold() > 0.6, "{}", b.threshold());
-        assert!(matches!(run(b, 0.4, 20.0).phase, Phase::Exhale(x) if x == 0.0));
-        assert!(matches!(run(b, 0.95, BLOW_TARGET_SECS + 0.2).phase, Phase::Pop(_)));
+        // Background at -23.5 dBFS would pass the fixed -28 dBFS threshold and fill the bubble by itself.
+        let b = run(Breath::new(), -23.5, INHALE_SECS);
+        assert!(b.threshold() > -20.0, "{}", b.threshold());
+        assert!(matches!(run(b, -23.5, 20.0).phase, Phase::Exhale(x) if x == 0.0));
+        assert!(matches!(run(b, -16.0, BLOW_TARGET_SECS + 0.2).phase, Phase::Pop(_)));
         // Quiet room: a gentle breath is enough, and the threshold never exceeds what a mic can reach.
-        let quiet = run(Breath::new(), 0.0, INHALE_SECS);
-        assert!(quiet.threshold() <= MIN_THRESHOLD + 0.01);
-        assert!(run(Breath::new(), 1.0, INHALE_SECS).threshold() <= MAX_THRESHOLD);
+        let quiet = run(Breath::new(), QUIET, INHALE_SECS);
+        assert!(quiet.threshold() <= MIN_THRESHOLD_DB + 0.01);
+        assert!(run(Breath::new(), 0.0, INHALE_SECS).threshold() <= MAX_THRESHOLD_DB);
     }
 
     #[test]
     fn holding_the_button_always_counts_as_blowing() {
-        let loudest_room = run(Breath::new(), 1.0, INHALE_SECS);
+        let loudest_room = run(Breath::new(), 0.0, INHALE_SECS);
         assert!(HOLD_LEVEL >= loudest_room.threshold());
         assert!(matches!(run(loudest_room, HOLD_LEVEL, BLOW_TARGET_SECS + 0.2).phase, Phase::Pop(_)));
     }
@@ -305,22 +368,22 @@ mod tests {
     fn three_bubbles_make_the_child_calm() {
         let mut b = Breath::new();
         for round in 1..=ROUNDS {
-            b = run(b, 0.0, INHALE_SECS);
-            b = run(b, 0.5, BLOW_TARGET_SECS + 0.2);
+            b = run(b, QUIET, INHALE_SECS);
+            b = run(b, BLOW, BLOW_TARGET_SECS + 0.2);
             assert!(matches!(b.phase, Phase::Pop(_)), "round {round}");
-            b = run(b, 0.0, POP_SECS + 0.1);
+            b = run(b, QUIET, POP_SECS + 0.1);
             assert_eq!(b.round, round);
         }
         assert!(b.done());
         // Calm stays calm.
-        assert!(run(b, 0.9, 5.0).done());
+        assert!(run(b, BLOW, 5.0).done());
     }
 
     #[test]
     fn bubble_size_stays_in_range() {
         let mut b = Breath::new();
         for _ in 0..400 {
-            b = b.tick(0.5, 0.1);
+            b = b.tick(BLOW, 0.1);
             assert!((0.4..=1.0).contains(&b.bubble()), "{:?}", b);
             assert!((0.0..=1.0).contains(&b.progress()));
         }

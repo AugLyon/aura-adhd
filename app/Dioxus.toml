@@ -13,3 +13,4 @@ microphone = { description = "AURA dùng micro để bé thổi bóng trong Góc
 # Android's WebView asks for this together with RECORD_AUDIO and refuses the microphone if either is missing.
 [android.permissions]
 "android.permission.MODIFY_AUDIO_SETTINGS" = { description = "Cần để mở micro trong Góc Bình Yên." }
+"android.permission.VIBRATE" = { description = "Rung nhẹ khi bé chạm thẻ thứ 5 trong Giao tiếp." }

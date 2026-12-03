@@ -35,13 +35,13 @@ pub struct ApiErrorBody {
     pub error: String,
 }
 
-/// Body of PUT /api/parent/pin and POST /api/parent/verify-pin. Exactly 4 digits.
+/// Body of PUT /api/v1/parent/pin and POST /api/v1/parent/verify-pin. Exactly 4 digits.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PinReq {
     pub pin: String,
 }
 
-/// Parent gate state, returned by GET /api/parent/pin and POST /api/parent/verify-pin.
+/// Parent gate state, returned by GET /api/v1/parent/pin and POST /api/v1/parent/verify-pin.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PinStatus {
     pub has_pin: bool,
@@ -169,9 +169,24 @@ pub enum EventKind {
 }
 
 impl EventKind {
-    /// Kinds that earn the child one star each.
-    pub const STAR_KINDS: [EventKind; 4] =
-        [EventKind::RoutineActivityDone, EventKind::CalmDone, EventKind::StoryRead, EventKind::EmotionDone];
+    pub const ALL: [EventKind; 6] = [
+        EventKind::RoutineStepDone,
+        EventKind::RoutineActivityDone,
+        EventKind::AacSpoken,
+        EventKind::CalmDone,
+        EventKind::StoryRead,
+        EventKind::EmotionDone,
+    ];
+
+    /// Stars one event earns: +3 per finished activity (REQ-05), +5 bonus for a finished Emotion Gym round (REQ-04).
+    pub fn stars(self) -> u32 {
+        match self {
+            EventKind::RoutineActivityDone => 3,
+            EventKind::EmotionDone => 5,
+            EventKind::CalmDone | EventKind::StoryRead => 1,
+            EventKind::RoutineStepDone | EventKind::AacSpoken => 0,
+        }
+    }
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -340,7 +355,7 @@ pub struct Story {
     pub pages: Vec<StoryPage>,
 }
 
-/// POST /api/stories: what the parent types; the server drafts the four pages.
+/// POST /api/v1/stories: what the parent types; the server drafts the four pages.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NewStory {
     pub topic: String,
@@ -348,7 +363,7 @@ pub struct NewStory {
     pub context: String,
 }
 
-/// PUT /api/stories/:id: the parent's edits to a draft.
+/// PUT /api/v1/stories/:id: the parent's edits to a draft.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateStory {
     pub title: String,

@@ -3,13 +3,39 @@ use crate::auth::{self, use_auth};
 use crate::components::*;
 use crate::api;
 use dioxus::prelude::*;
+use serde::{Deserialize, Serialize};
 use shared::{format_duration, Activity, EventKind, Period};
 use std::collections::HashSet;
 use std::time::Duration;
 
-/// Activities finished this session, as `done_key`s.
-// shortcut: kept in memory only, so a restart shows everything as not done; derive from today's events when that matters
+/// Activities finished today, as `done_key`s; also saved on the device (see [`Saved`]).
 pub type DoneToday = Signal<HashSet<String>>;
+
+const SAVE_KEY: &str = "aura.routineToday";
+
+/// What survives leaving the screen or restarting the app (REQ-05): today's finished activities and the step in progress.
+#[derive(Serialize, Deserialize, Default)]
+struct Saved {
+    /// Local date "YYYY-M-D"; anything saved on another day is ignored.
+    day: String,
+    done: HashSet<String>,
+    step: Option<SavedStep>,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
+struct SavedStep {
+    period: Period,
+    /// `done_key` of the activity, so a reordered list can't resume the wrong one.
+    key: String,
+    step: usize,
+    left: u32,
+}
+
+/// Where to resume: the activity's position in `list`, if it is still there and the step still exists.
+fn resume_at(saved: &SavedStep, period: Period, list: &[Activity]) -> Option<(usize, usize, u32)> {
+    let act = list.iter().position(|a| done_key(period, a) == saved.key)?;
+    (saved.period == period && saved.step < list[act].steps.len()).then_some((act, saved.step, saved.left))
+}
 
 pub fn done_key(period: Period, a: &Activity) -> String {
     format!("{}|{}|{}", period.as_str(), a.start_time, a.name)
@@ -48,13 +74,57 @@ pub fn Routine() -> Element {
     let mut mode = use_signal(|| Mode::Overview);
     let mut stars = use_signal(|| 0u32);
     let mut error = use_signal(|| None::<String>);
+    // Local date; empty until the saved state has been read, so nothing is saved over it before then.
+    let mut today = use_signal(String::new);
+    let mut resume = use_signal(|| None::<SavedStep>);
 
-    // Start on the period that matches the time of day.
+    // Restore today's progress, else start on the period that matches the time of day.
     use_future(move || async move {
-        if let Ok(h) = document::eval("return new Date().getHours()").await {
-            let h = h.as_u64().unwrap_or(8);
-            period.set(if h < 11 { Period::Morning } else if h < 17 { Period::Noon } else { Period::Evening });
+        let Ok(v) = document::eval(&format!(
+            "const d = new Date(); return [d.getHours(), d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), localStorage.getItem('{SAVE_KEY}')]"
+        ))
+        .await
+        else {
+            return;
+        };
+        let h = v[0].as_u64().unwrap_or(8);
+        let day = v[1].as_str().unwrap_or_default().to_string();
+        let saved = v[2].as_str().and_then(|j| serde_json::from_str::<Saved>(j).ok()).filter(|s| s.day == day).unwrap_or_default();
+        done.write().extend(saved.done);
+        match saved.step {
+            Some(st) => {
+                period.set(st.period);
+                resume.set(Some(st));
+            }
+            None => period.set(if h < 11 { Period::Morning } else if h < 17 { Period::Noon } else { Period::Evening }),
         }
+        today.set(day);
+    });
+
+    // Resume the saved step once its period's list is here, whichever of the two arrives first.
+    use_effect(move || {
+        let Some(r) = resume() else { return };
+        if let Some((act, step, left)) = resume_at(&r, period(), &list.read()) {
+            resume.set(None);
+            mode.set(Mode::Step { act, step, left });
+        }
+    });
+
+    // Save on every change (the honey timer changes `mode` once a second).
+    use_effect(move || {
+        let (d, m, p) = (done.read().clone(), mode(), period());
+        let day = today();
+        if day.is_empty() {
+            return;
+        }
+        let step = match m {
+            Mode::Step { act, step, left } => list.peek().get(act).map(|a| SavedStep { period: p, key: done_key(p, a), step, left }),
+            // Not resumed yet (the list is still loading): keep it saved.
+            _ => resume.peek().clone(),
+        };
+        let json = serde_json::to_string(&Saved { day, done: d, step }).expect("routine state serializes");
+        let eval = document::eval(&format!("localStorage.setItem('{SAVE_KEY}', await dioxus.recv())"));
+        let _ = eval.send(json);
     });
     let t = token.clone();
     use_future(move || {
@@ -114,6 +184,10 @@ pub fn Routine() -> Element {
             loop {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 let Mode::Step { act, step, left } = mode() else { continue };
+                // Paused while the app is in the background (REQ-05).
+                if document::eval("return document.hidden").await.ok().and_then(|v| v.as_bool()).unwrap_or(false) {
+                    continue;
+                }
                 let timed = list.peek().get(act).and_then(|a| a.steps.get(step)).is_some_and(|s| s.duration_secs > 0);
                 if !timed {
                     continue;
@@ -249,7 +323,7 @@ pub fn Routine() -> Element {
                     Icon { src: ICON_STAR, size: 28 }
                     div {
                         p { "Thưởng tự lập" }
-                        h3 { "+1 Sao" }
+                        h3 { "+{EventKind::RoutineActivityDone.stars()} Sao" }
                     }
                 }
             }
@@ -300,7 +374,8 @@ fn StepCard(activity: Activity, step: usize, left: u32) -> Element {
             h3 { if !a.note.is_empty() { "{a.note}" } else if !s.description.is_empty() { "{s.description}" } else { "Bé làm từ từ nhé" } }
             if s.duration_secs > 0 {
                 p { "Mật ong rút chậm, bé cứ thong thả." }
-                span { class: "kid-tag", role: "timer", "Bước {step + 1} · {format_duration(s.duration_secs)} · còn {mmss(left as u64)}" }
+                // No numbers counting down (NFR-SENS-05): the honey jar alone shows time passing.
+                span { class: "kid-tag", "Bước {step + 1} · {format_duration(s.duration_secs)}" }
             } else {
                 p { "Làm xong thì gạt nút bên dưới." }
             }
@@ -425,6 +500,21 @@ mod tests {
         assert_eq!(first_pending(Period::Evening, &list, &done), Some(0));
         done.extend(list.iter().map(|a| done_key(Period::Morning, a)));
         assert_eq!(first_pending(Period::Morning, &list, &done), None);
+    }
+
+    #[test]
+    fn resume_finds_the_same_activity_even_if_the_list_changed() {
+        let mut brush = act("Đánh răng", "06:40");
+        brush.steps = vec![shared::Step::default(); 3];
+        let saved = SavedStep { period: Period::Morning, key: done_key(Period::Morning, &brush), step: 2, left: 20 };
+        assert_eq!(resume_at(&saved, Period::Morning, &[brush.clone()]), Some((0, 2, 20)));
+        // Moved down the list.
+        assert_eq!(resume_at(&saved, Period::Morning, &[act("Gấp chăn", "06:30"), brush.clone()]), Some((1, 2, 20)));
+        // Deleted, step removed, or another period.
+        assert_eq!(resume_at(&saved, Period::Morning, &[act("Gấp chăn", "06:30")]), None);
+        brush.steps.truncate(2);
+        assert_eq!(resume_at(&saved, Period::Morning, &[brush.clone()]), None);
+        assert_eq!(resume_at(&saved, Period::Evening, &[brush]), None);
     }
 
     #[test]

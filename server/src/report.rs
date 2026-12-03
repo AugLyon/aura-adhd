@@ -9,8 +9,8 @@ use sqlx::SqlitePool;
 const DAY: i64 = 86_400;
 /// Fewer finished activities than this in a week is "not enough data".
 const ENOUGH: u32 = 3;
-const TRACKED: [EventKind; 4] =
-    [EventKind::EmotionDone, EventKind::StoryRead, EventKind::RoutineActivityDone, EventKind::CalmDone];
+const TRACKED: [EventKind; 5] =
+    [EventKind::EmotionDone, EventKind::StoryRead, EventKind::RoutineActivityDone, EventKind::CalmDone, EventKind::AacSpoken];
 
 #[derive(Deserialize)]
 pub struct Tz {
@@ -26,7 +26,7 @@ pub async fn weekly(State(db): State<SqlitePool>, user: AuthUser, Query(q): Quer
     let now: i64 = sqlx::query_scalar("SELECT unixepoch()").fetch_one(&db).await?;
     let kinds = TRACKED.map(EventKind::as_str);
     let events: Vec<(String, i64)> = sqlx::query_as(
-        "SELECT kind, created_at FROM events WHERE user_id = ? AND created_at >= ? AND kind IN (?, ?, ?, ?)",
+        "SELECT kind, created_at FROM events WHERE user_id = ? AND created_at >= ? AND kind IN (?, ?, ?, ?, ?)",
     )
     .bind(user.id)
     .bind(now - 9 * DAY) // a little more than 7 days covers every timezone's window
@@ -34,6 +34,7 @@ pub async fn weekly(State(db): State<SqlitePool>, user: AuthUser, Query(q): Quer
     .bind(kinds[1])
     .bind(kinds[2])
     .bind(kinds[3])
+    .bind(kinds[4])
     .fetch_all(&db)
     .await?;
     Ok(Json(build(&events, now, tz)))
@@ -64,7 +65,8 @@ pub fn build(events: &[(String, i64)], now: i64, tz_min: i64) -> WeeklyReport {
         let (_, m, d) = civil_from_days(day);
         format!("{d:02}/{m:02}")
     };
-    let enough_data = metrics.iter().map(|m| m.total).sum::<u32>() >= ENOUGH;
+    // Spoken sentences are shown but are not "finished activities".
+    let enough_data = metrics.iter().filter(|m| m.kind != EventKind::AacSpoken).map(|m| m.total).sum::<u32>() >= ENOUGH;
     WeeklyReport { from: fmt(first), to: fmt(today), day_labels, metrics, enough_data }
 }
 
@@ -113,7 +115,8 @@ mod tests {
             ev(EventKind::CalmDone, DAY0 - 1),                    // yesterday 23:59:59
             ev(EventKind::StoryRead, DAY0 - 6 * DAY),             // first day of the window
             ev(EventKind::StoryRead, DAY0 - 7 * DAY),             // one day too old
-            ev(EventKind::AacSpoken, DAY0 + 10),                  // not tracked
+            ev(EventKind::AacSpoken, DAY0 + 10),                  // today
+            ev(EventKind::RoutineStepDone, DAY0 + 10),            // not tracked
             ("unknown".into(), DAY0 + 10),
         ];
         let r = build(&events, NOON, 0);
@@ -123,6 +126,7 @@ mod tests {
         assert_eq!(by(EventKind::StoryRead).per_day, [1, 0, 0, 0, 0, 0, 0]);
         assert_eq!(by(EventKind::StoryRead).total, 1);
         assert_eq!(by(EventKind::EmotionDone).total, 0);
+        assert_eq!(by(EventKind::AacSpoken).per_day, [0, 0, 0, 0, 0, 0, 1]);
         assert_eq!(r.metrics.iter().map(|m| m.kind).collect::<Vec<_>>(), TRACKED);
     }
 
@@ -146,5 +150,7 @@ mod tests {
         let three = [ev(EventKind::CalmDone, DAY0), ev(EventKind::StoryRead, DAY0), ev(EventKind::EmotionDone, DAY0 - DAY)];
         assert!(build(&three, NOON, 0).enough_data);
         assert!(!build(&[], NOON, 0).enough_data);
+        let aac = [ev(EventKind::AacSpoken, DAY0), ev(EventKind::AacSpoken, DAY0), ev(EventKind::AacSpoken, DAY0)];
+        assert!(!build(&aac, NOON, 0).enough_data);
     }
 }

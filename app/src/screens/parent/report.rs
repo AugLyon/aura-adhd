@@ -15,6 +15,7 @@ fn describe(kind: EventKind) -> (&'static str, &'static str) {
         EventKind::StoryRead => ("Truyện xã hội", "truyện"),
         EventKind::RoutineActivityDone => ("Thời gian biểu", "hoạt động"),
         EventKind::CalmDone => ("Góc Bình Yên", "lần"),
+        EventKind::AacSpoken => ("Giao tiếp", "câu"),
         _ => ("", ""),
     }
 }
@@ -29,11 +30,12 @@ pub fn summary(report: &WeeklyReport) -> String {
     }
     let n = |k| total_of(report, k);
     format!(
-        "Tuần này bé hoàn thành {} hoạt động, đọc {} truyện, luyện cảm xúc {} vòng và thở cùng Pobi {} lần. Bố mẹ khen bé nhé!",
+        "Tuần này bé hoàn thành {} hoạt động, đọc {} truyện, luyện cảm xúc {} vòng, thở cùng Pobi {} lần và nói {} câu bằng thẻ. Bố mẹ khen bé nhé!",
         n(EventKind::RoutineActivityDone),
         n(EventKind::StoryRead),
         n(EventKind::EmotionDone),
         n(EventKind::CalmDone),
+        n(EventKind::AacSpoken),
     )
 }
 
@@ -120,8 +122,8 @@ pub fn ParentReport() -> Element {
 mod tests {
     use super::*;
 
-    fn report(enough: bool, totals: [u32; 4]) -> WeeklyReport {
-        let kinds = [EventKind::EmotionDone, EventKind::StoryRead, EventKind::RoutineActivityDone, EventKind::CalmDone];
+    fn report(enough: bool, totals: [u32; 5]) -> WeeklyReport {
+        let kinds = [EventKind::EmotionDone, EventKind::StoryRead, EventKind::RoutineActivityDone, EventKind::CalmDone, EventKind::AacSpoken];
         WeeklyReport {
             from: "21/11".into(),
             to: "27/11".into(),
@@ -133,8 +135,8 @@ mod tests {
 
     #[test]
     fn summary_reads_the_totals_or_asks_for_more_days() {
-        assert!(summary(&report(false, [0, 1, 0, 1])).contains("thêm vài ngày"));
-        let s = summary(&report(true, [2, 3, 5, 4]));
-        assert!(s.contains("5 hoạt động") && s.contains("3 truyện") && s.contains("2 vòng") && s.contains("4 lần"), "{s}");
+        assert!(summary(&report(false, [0, 1, 0, 1, 0])).contains("thêm vài ngày"));
+        let s = summary(&report(true, [2, 3, 5, 4, 7]));
+        assert!(s.contains("5 hoạt động") && s.contains("3 truyện") && s.contains("2 vòng") && s.contains("4 lần") && s.contains("7 câu"), "{s}");
     }
 }

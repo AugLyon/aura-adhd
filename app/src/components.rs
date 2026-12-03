@@ -168,11 +168,6 @@ pub fn NavBar() -> Element {
     }
 }
 
-/// "04:59"
-pub fn mmss(secs: u64) -> String {
-    format!("{:02}:{:02}", secs / 60, secs % 60)
-}
-
 /// Honey-jar timer: `level` 0.0 (empty) to 1.0 (full); CSS animates each change over one second.
 #[component]
 pub fn LiquidTimer(level: f64) -> Element {
@@ -256,13 +251,7 @@ mod tests {
         assert!(story_page_art("Đi cắt tóc cùng mẹ", 4).is_none());
         assert!(story_page_art("Đi khám răng", 0).is_none());
     }
-    use super::{mmss, pin_press, story_cover, story_page_art};
-
-    #[test]
-    fn mmss_formats_countdown() {
-        assert_eq!(mmss(300), "05:00");
-        assert_eq!(mmss(59), "00:59");
-    }
+    use super::{pin_press, story_cover, story_page_art};
 
     #[test]
     fn pin_press_caps_at_four_and_deletes() {
