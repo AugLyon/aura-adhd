@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: aura-server
+    runtime: rust
+    plan: free
+    # -p server: skip building the Dioxus app in the same workspace.
+    buildCommand: cargo build --release -p server
+    startCommand: ./target/release/server
+    envVars:
+      # Render routes traffic to port 10000 by default; main.rs binds loopback unless ADDR is set.
+      - key: ADDR
+        value: 0.0.0.0:10000
+      # shortcut: SQLite on the free plan's ephemeral disk, wiped on every deploy/restart; add a paid disk and DATABASE_URL to keep data.
+      - key: GEMINI_API_KEY
+        sync: false
