@@ -14,4 +14,11 @@
 ### Fonts
 - Font name: Lexand
 - Font size: H1: 24, H2: 16, P: 12, Bold & Semi-bold & Regular
+
+### Pobi icon
+- Happy: app/assets/pobi/pobi-happy.svg
+- Listening: app/assets/pobi/pobi-listening.svg
+- Speaking: app/assets/pobi/pobi-speaking.svg
+- App Icon: app/assets/pobi/pobi-happy.svg
+- Bình mật ong: app/assets/items/honey-pot.svg
 - 
