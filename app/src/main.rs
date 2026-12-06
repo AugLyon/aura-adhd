@@ -66,9 +66,15 @@ fn App() -> Element {
     use_future(move || auth::restore(auth));
     // Background sync (REQ-08): events recorded offline reach the server once it is reachable again.
     use_future(move || async move {
+        let mut round = 0u32;
         loop {
             if let Some(s) = auth::session(auth) {
                 api::sync(&s.token).await;
+                // First pass right after sign-in, then every 5 minutes: new approved stories reach the device.
+                if round % 10 == 0 {
+                    api::prefetch_stories(&s.token).await;
+                }
+                round += 1;
             }
             tokio::time::sleep(std::time::Duration::from_secs(30)).await;
         }

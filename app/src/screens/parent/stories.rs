@@ -68,7 +68,7 @@ pub fn ParentStories() -> Element {
                 label { class: "form-field",
                     span { "Bối cảnh thêm (không bắt buộc)" }
                     textarea { class: "box area", value: "{context}", maxlength: "300", rows: "3",
-                        placeholder: "Ví dụ: Hôm nay bé cùng bố mẹ đến phòng khám.", oninput: move |e| context.set(e.value()) }
+                        placeholder: "Ví dụ: Hôm nay bé cùng bố mẹ đến phòng khám. (Đừng ghi tên thật hay số điện thoại.)", oninput: move |e| context.set(e.value()) }
                 }
             }
             if busy() {

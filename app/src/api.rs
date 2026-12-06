@@ -17,6 +17,13 @@ const BASE: &str = match option_env!("AURA_API") {
     None => "http://127.0.0.1:3000",
 };
 
+/// NFR-SEC-04: a release build must use TLS. Only debug builds may talk plain http to a local server.
+const fn is_https(url: &str) -> bool {
+    let b = url.as_bytes();
+    b.len() > 8 && b[0] == b'h' && b[1] == b't' && b[2] == b't' && b[3] == b'p' && b[4] == b's' && b[5] == b':' && b[6] == b'/' && b[7] == b'/'
+}
+const _: () = assert!(cfg!(debug_assertions) || is_https(BASE), "release builds need AURA_API=https://your-server");
+
 static CLIENT: LazyLock<reqwest::Client> =
     LazyLock::new(|| reqwest::Client::builder().timeout(Duration::from_secs(10)).build().expect("http client"));
 
@@ -59,15 +66,35 @@ pub async fn login(req: &LoginReq) -> Result<AuthResp, ApiError> {
     send(CLIENT.post(format!("{BASE}/api/v1/auth/login")).json(req)).await
 }
 
+<<<<<<< HEAD
 /// GET `path`; the answer is kept on the device and returned instead when the server can't be reached.
 async fn get_cached<T: DeserializeOwned>(token: &str, path: &str) -> Result<T, ApiError> {
     let invalid = |_| ApiError { status: None, message: "Dữ liệu đã lưu không hợp lệ".into() };
     match send::<serde_json::Value>(CLIENT.get(format!("{BASE}{path}")).bearer_auth(token)).await {
+=======
+/// With a saved copy, the server gets this long to answer before the copy is shown: a weak signal must not
+/// keep a child waiting on a spinner (NFR-REL-01). Without a copy the normal 10 s timeout applies.
+const CACHED_GET_TIMEOUT: Duration = Duration::from_millis(1500);
+
+/// GET `path`; the answer is kept on the device and returned instead when the server can't be reached in time.
+async fn get_cached<T: DeserializeOwned>(token: &str, path: &str) -> Result<T, ApiError> {
+    let invalid = |_| ApiError { status: None, message: "Dữ liệu đã lưu không hợp lệ".into() };
+    let saved = local::cache_get(path).await;
+    let mut req = CLIENT.get(format!("{BASE}{path}")).bearer_auth(token);
+    if saved.is_some() {
+        req = req.timeout(CACHED_GET_TIMEOUT);
+    }
+    match send::<serde_json::Value>(req).await {
+>>>>>>> f8f8650 (feat: server repo)
         Ok(v) => {
             local::cache_put(path, &v.to_string()).await;
             serde_json::from_value(v).map_err(invalid)
         }
+<<<<<<< HEAD
         Err(e) if e.status.is_none() => match local::cache_get(path).await {
+=======
+        Err(e) if e.status.is_none() => match saved {
+>>>>>>> f8f8650 (feat: server repo)
             Some(json) => serde_json::from_str(&json).map_err(invalid),
             None => Err(e),
         },
@@ -188,6 +215,19 @@ pub async fn get_story(token: &str, id: i64) -> Result<Story, ApiError> {
     get_cached(token, &format!("/api/v1/stories/{id}")).await
 }
 
+<<<<<<< HEAD
+=======
+/// Saves every approved story on the device, so the child can read all of them offline (REQ-10).
+/// A story is otherwise only saved once it has been opened while online.
+pub async fn prefetch_stories(token: &str) {
+    if let Ok(list) = list_stories(token, true).await {
+        for story in list {
+            let _ = get_story(token, story.id).await;
+        }
+    }
+}
+
+>>>>>>> f8f8650 (feat: server repo)
 pub async fn create_story(token: &str, req: &NewStory) -> Result<Story, ApiError> {
     send(CLIENT.post(format!("{BASE}/api/v1/stories")).bearer_auth(token).json(req)).await
 }
@@ -220,6 +260,14 @@ pub async fn post_event(token: &str, kind: EventKind, detail: &str) -> Result<St
     get_stars(token).await
 }
 
+<<<<<<< HEAD
+=======
+/// 400, 413 and 422 mean "this content is not acceptable"; 401, 429 and 5xx mean "try again later".
+fn rejected(e: &ApiError) -> bool {
+    matches!(e.status, Some(400 | 413 | 422))
+}
+
+>>>>>>> f8f8650 (feat: server repo)
 /// 50 KB of JSON per request (NFR-RES-03).
 const SYNC_BATCH_BYTES: usize = 50 * 1024;
 
@@ -236,6 +284,21 @@ pub async fn sync(token: &str) {
                 local::outbox_remove(&batch).await;
                 local::cache_put(STARS_PATH, &serde_json::to_string(&stars).expect("stars serialize")).await;
             }
+<<<<<<< HEAD
+=======
+            // The server refused the content, not the connection. Retrying the same batch would block the queue
+            // for ever, so send the events one by one and drop only the ones it refuses.
+            Err(e) if rejected(&e) => {
+                for event in &batch {
+                    let one = CLIENT.post(format!("{BASE}/api/v1/events")).bearer_auth(token).json(&[event]);
+                    match send::<Stars>(one).await {
+                        Ok(_) => local::outbox_remove(std::slice::from_ref(event)).await,
+                        Err(e) if rejected(&e) => local::outbox_remove(std::slice::from_ref(event)).await,
+                        Err(_) => return,
+                    }
+                }
+            }
+>>>>>>> f8f8650 (feat: server repo)
             Err(_) => return,
         }
     }
