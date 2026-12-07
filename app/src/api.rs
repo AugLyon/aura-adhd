@@ -66,12 +66,6 @@ pub async fn login(req: &LoginReq) -> Result<AuthResp, ApiError> {
     send(CLIENT.post(format!("{BASE}/api/v1/auth/login")).json(req)).await
 }
 
-<<<<<<< HEAD
-/// GET `path`; the answer is kept on the device and returned instead when the server can't be reached.
-async fn get_cached<T: DeserializeOwned>(token: &str, path: &str) -> Result<T, ApiError> {
-    let invalid = |_| ApiError { status: None, message: "Dữ liệu đã lưu không hợp lệ".into() };
-    match send::<serde_json::Value>(CLIENT.get(format!("{BASE}{path}")).bearer_auth(token)).await {
-=======
 /// With a saved copy, the server gets this long to answer before the copy is shown: a weak signal must not
 /// keep a child waiting on a spinner (NFR-REL-01). Without a copy the normal 10 s timeout applies.
 const CACHED_GET_TIMEOUT: Duration = Duration::from_millis(1500);
@@ -85,16 +79,11 @@ async fn get_cached<T: DeserializeOwned>(token: &str, path: &str) -> Result<T, A
         req = req.timeout(CACHED_GET_TIMEOUT);
     }
     match send::<serde_json::Value>(req).await {
->>>>>>> f8f8650 (feat: server repo)
         Ok(v) => {
             local::cache_put(path, &v.to_string()).await;
             serde_json::from_value(v).map_err(invalid)
         }
-<<<<<<< HEAD
-        Err(e) if e.status.is_none() => match local::cache_get(path).await {
-=======
         Err(e) if e.status.is_none() => match saved {
->>>>>>> f8f8650 (feat: server repo)
             Some(json) => serde_json::from_str(&json).map_err(invalid),
             None => Err(e),
         },
@@ -190,16 +179,88 @@ fn now_secs() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
 
-pub async fn get_routine(token: &str, period: Period) -> Result<Vec<Activity>, ApiError> {
-    get_cached(token, &format!("/api/v1/routine?period={}", period.as_str())).await
+fn routine_path(period: Period) -> String {
+    format!("/api/v1/routine?period={}", period.as_str())
 }
 
-// shortcut: parent edits need the network (the child's screens don't); queue them like events if parents must edit offline
+/// A parent's routine edit that is on the device but not yet on the server.
+fn routine_pending_key(period: Period) -> String {
+    format!("pending:{}", routine_path(period))
+}
+
+/// True while some routine edit is saved on the device only.
+pub async fn routine_pending() -> bool {
+    for p in Period::ALL {
+        if local::cache_get(&routine_pending_key(p)).await.is_some() {
+            return true;
+        }
+    }
+    false
+}
+
+/// Sends the routine edits made offline. Stops at the first period the server can't be reached for.
+async fn sync_routines(token: &str) {
+    for period in Period::ALL {
+        let key = routine_pending_key(period);
+        let Some(sent) = local::cache_get(&key).await else { continue };
+        let Ok(list) = serde_json::from_str::<Vec<Activity>>(&sent) else {
+            local::cache_remove(&key).await;
+            continue;
+        };
+        let path = routine_path(period);
+        match send::<Vec<Activity>>(CLIENT.put(format!("{BASE}{path}")).bearer_auth(token).json(&list)).await {
+            Ok(saved) => {
+                // Edited again while this was on its way? Then the newer edit stays waiting.
+                if local::cache_get(&key).await.as_deref() == Some(sent.as_str()) {
+                    local::cache_put(&path, &serde_json::to_string(&saved).expect("routine serializes")).await;
+                    local::cache_remove(&key).await;
+                }
+            }
+            // The server refused the content: waiting longer won't help. Forget it; the next read shows the server's list.
+            Err(e) if rejected(&e) => {
+                if local::cache_get(&key).await.as_deref() == Some(sent.as_str()) {
+                    local::cache_remove(&key).await;
+                    local::cache_remove(&path).await;
+                }
+            }
+            Err(_) => return,
+        }
+    }
+}
+
+pub async fn get_routine(token: &str, period: Period) -> Result<Vec<Activity>, ApiError> {
+    // Waiting edits go first, or the server's older list would replace them.
+    sync_routines(token).await;
+    if let Some(waiting) = local::cache_get(&routine_pending_key(period)).await {
+        if let Ok(list) = serde_json::from_str(&waiting) {
+            return Ok(list);
+        }
+    }
+    get_cached(token, &routine_path(period)).await
+}
+
+/// Saves on the device first, then sends: with no connection the edit is kept and goes out on the next sync (REQ-08).
+/// The child's screens show the new list right away.
 pub async fn put_routine(token: &str, period: Period, list: &[Activity]) -> Result<Vec<Activity>, ApiError> {
-    let path = format!("/api/v1/routine?period={}", period.as_str());
-    let saved: Vec<Activity> = send(CLIENT.put(format!("{BASE}{path}")).bearer_auth(token).json(list)).await?;
-    local::cache_put(&path, &serde_json::to_string(&saved).expect("routine serializes")).await;
-    Ok(saved)
+    let path = routine_path(period);
+    let key = routine_pending_key(period);
+    let json = serde_json::to_string(list).expect("routine serializes");
+    local::cache_put(&key, &json).await;
+    if local::cache_get(&key).await.is_none() {
+        // No device database: send it now, as before.
+        let saved: Vec<Activity> = send(CLIENT.put(format!("{BASE}{path}")).bearer_auth(token).json(list)).await?;
+        return Ok(saved);
+    }
+    local::cache_put(&path, &json).await;
+    sync_routines(token).await;
+    // Still waiting: the list as saved on the device. Otherwise the server's copy (or an error if it refused it).
+    if local::cache_get(&key).await.is_some() {
+        return Ok(list.to_vec());
+    }
+    match local::cache_get(&path).await.and_then(|j| serde_json::from_str(&j).ok()) {
+        Some(saved) => Ok(saved),
+        None => Err(ApiError { status: Some(422), message: "Máy chủ không nhận thời gian biểu này. Bạn kiểm tra lại nhé.".into() }),
+    }
 }
 
 pub async fn aac_cards(token: &str) -> Result<Vec<AacCard>, ApiError> {
@@ -215,8 +276,6 @@ pub async fn get_story(token: &str, id: i64) -> Result<Story, ApiError> {
     get_cached(token, &format!("/api/v1/stories/{id}")).await
 }
 
-<<<<<<< HEAD
-=======
 /// Saves every approved story on the device, so the child can read all of them offline (REQ-10).
 /// A story is otherwise only saved once it has been opened while online.
 pub async fn prefetch_stories(token: &str) {
@@ -227,7 +286,6 @@ pub async fn prefetch_stories(token: &str) {
     }
 }
 
->>>>>>> f8f8650 (feat: server repo)
 pub async fn create_story(token: &str, req: &NewStory) -> Result<Story, ApiError> {
     send(CLIENT.post(format!("{BASE}/api/v1/stories")).bearer_auth(token).json(req)).await
 }
@@ -260,20 +318,18 @@ pub async fn post_event(token: &str, kind: EventKind, detail: &str) -> Result<St
     get_stars(token).await
 }
 
-<<<<<<< HEAD
-=======
 /// 400, 413 and 422 mean "this content is not acceptable"; 401, 429 and 5xx mean "try again later".
 fn rejected(e: &ApiError) -> bool {
     matches!(e.status, Some(400 | 413 | 422))
 }
 
->>>>>>> f8f8650 (feat: server repo)
 /// 50 KB of JSON per request (NFR-RES-03).
 const SYNC_BATCH_BYTES: usize = 50 * 1024;
 
 /// Sends waiting events in batches until the outbox is empty or the server can't be reached.
 /// Safe to run twice at once: the server ignores event ids it already has.
 pub async fn sync(token: &str) {
+    sync_routines(token).await;
     loop {
         let batch = local::outbox_batch(SYNC_BATCH_BYTES).await;
         if batch.is_empty() {
@@ -284,8 +340,6 @@ pub async fn sync(token: &str) {
                 local::outbox_remove(&batch).await;
                 local::cache_put(STARS_PATH, &serde_json::to_string(&stars).expect("stars serialize")).await;
             }
-<<<<<<< HEAD
-=======
             // The server refused the content, not the connection. Retrying the same batch would block the queue
             // for ever, so send the events one by one and drop only the ones it refuses.
             Err(e) if rejected(&e) => {
@@ -298,7 +352,6 @@ pub async fn sync(token: &str) {
                     }
                 }
             }
->>>>>>> f8f8650 (feat: server repo)
             Err(_) => return,
         }
     }
@@ -338,6 +391,27 @@ mod tests {
         let (st, next) = pin_attempt(200, f, u, || true);
         assert!(st.unlocked);
         assert_eq!(next, (0, 0));
+    }
+
+    /// Parent edits made without a connection are kept on the device and shown right away (nothing listens on the
+    /// server port while tests run; a server that answers 401 leaves the edit waiting too).
+    #[tokio::test]
+    async fn routine_edits_made_offline_are_kept_and_shown() {
+        let dir = std::env::temp_dir().join(format!("aura-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("HOME", &dir);
+        let list = vec![Activity { name: "Đánh răng".into(), start_time: "06:40".into(), icon: "hygiene".into(), note: String::new(), steps: vec![] }];
+        let saved = put_routine("no-token", Period::Morning, &list).await.unwrap();
+        assert_eq!(saved, list);
+        assert!(routine_pending().await);
+        assert_eq!(get_routine("no-token", Period::Morning).await.unwrap(), list);
+        // A second edit replaces the first; the other periods are untouched.
+        let mut newer = list.clone();
+        newer[0].name = "Rửa mặt".into();
+        put_routine("no-token", Period::Morning, &newer).await.unwrap();
+        assert_eq!(get_routine("no-token", Period::Morning).await.unwrap(), newer);
+        assert!(local::cache_get(&routine_pending_key(Period::Evening)).await.is_none());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
