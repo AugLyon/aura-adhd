@@ -139,7 +139,7 @@ pub fn StoryEdit(id: i64) -> Element {
     let Some(s) = story() else {
         return rsx! {
             ParentShell { title: "Truyện cho bé", subtitle: SUBTITLE, tab: 1,
-                action: rsx! { button { class: "btn-outline block", onclick: move |_| nav.go_back(), "Quay lại" } },
+                action: rsx! { button { class: "btn-outline block", onclick: move |_| { nav.replace(Route::Home {}); }, "Quay lại" } },
                 if let Some(msg) = error() { p { class: "form-error", role: "alert", "{msg}" } } else { Loading {} }
             }
         };
